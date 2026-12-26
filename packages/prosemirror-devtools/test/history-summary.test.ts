@@ -7,6 +7,7 @@ import {
   formatStep,
   summarizeStep
 } from '../src/panel/features/history/summarize-dispatch'
+import { required } from './required'
 
 const schema = new Schema({
   nodes: {
@@ -30,7 +31,6 @@ function stateWith(...texts: string[]): EditorState {
   })
 }
 
-/** The words for each step of `edit`, each read against the document it applied to. */
 function words(state: EditorState, edit: (tr: Transaction) => void): string[] {
   const tr = state.tr
   edit(tr)
@@ -54,10 +54,10 @@ describe('dispatch summaries', () => {
     const state = stateWith('hello', 'world')
     expect(words(state, (tr) => tr.split(3))).toEqual(['split paragraph at 3'])
     expect(words(state, (tr) => tr.join(7))).toEqual(['join paragraph at 6'])
-    expect(words(state, (tr) => tr.setBlockType(1, 6, schema.nodes.heading!))).toEqual([
+    expect(words(state, (tr) => tr.setBlockType(1, 6, required(schema.nodes.heading)))).toEqual([
       'change paragraph → heading 0–7'
     ])
-    const heading = state.apply(state.tr.setBlockType(1, 6, schema.nodes.heading!))
+    const heading = state.apply(state.tr.setBlockType(1, 6, required(schema.nodes.heading)))
     expect(words(heading, (tr) => tr.setNodeAttribute(0, 'level', 2))).toEqual([
       'set heading.level = 2 at 0'
     ])
@@ -65,19 +65,19 @@ describe('dispatch summaries', () => {
 
   it('recognises wrapping and lifting', () => {
     const state = stateWith('hello')
-    const range = state.doc.resolve(1).blockRange()!
-    expect(words(state, (tr) => tr.wrap(range, [{ type: schema.nodes.blockquote! }]))).toEqual([
-      'wrap in blockquote 0–7'
-    ])
-    const wrapped = state.apply(state.tr.wrap(range, [{ type: schema.nodes.blockquote! }]))
-    const inner = wrapped.doc.resolve(2).blockRange()!
+    const range = required(state.doc.resolve(1).blockRange())
+    expect(
+      words(state, (tr) => tr.wrap(range, [{ type: required(schema.nodes.blockquote) }]))
+    ).toEqual(['wrap in blockquote 0–7'])
+    const wrapped = state.apply(state.tr.wrap(range, [{ type: required(schema.nodes.blockquote) }]))
+    const inner = required(wrapped.doc.resolve(2).blockRange())
     expect(words(wrapped, (tr) => tr.lift(inner, 0))).toEqual(['lift out of blockquote 0–9'])
   })
 
   it('still describes a step without the document it applied to', () => {
     const state = stateWith('hello')
     const tr = state.tr.insertText('x', 6)
-    expect(formatStep(summarizeStep(tr.steps[0]!.toJSON(), null))).toBe('insert "x" at 6')
+    expect(formatStep(summarizeStep(required(tr.steps[0]).toJSON(), null))).toBe('insert "x" at 6')
     expect(formatStep(summarizeStep({ stepType: 'custom', from: 3 }, null))).toBe('custom at 3')
   })
 

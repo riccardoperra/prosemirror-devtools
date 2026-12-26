@@ -22,7 +22,7 @@ afterEach(() => {
 function setup() {
   const store = createProseMirrorDevtoolsStore()
   const session = createProseMirrorDevtoolsSession({ id: 'webmcp-editor', store })
-  const view = createTestView(createTestState('hello'))
+  const view = createTestView(createTestState({ text: 'hello' }))
   session.attach(view)
   cleanups.push(
     () => view.destroy(),
@@ -36,11 +36,13 @@ function setup() {
 
 function currentContext(failAt?: string) {
   const tools = new Map<string, Tool>()
-  const registerTool = vi.fn(async (tool: Tool, { signal }: { signal: AbortSignal }) => {
-    if (tool.name === failAt || tools.has(tool.name)) throw new Error('Registration rejected')
-    tools.set(tool.name, tool)
-    signal.addEventListener('abort', () => tools.delete(tool.name), { once: true })
-  })
+  const registerTool = vi.fn<(tool: Tool, options: { signal: AbortSignal }) => Promise<void>>(
+    async (tool: Tool, { signal }: { signal: AbortSignal }) => {
+      if (tool.name === failAt || tools.has(tool.name)) throw new Error('Registration rejected')
+      tools.set(tool.name, tool)
+      signal.addEventListener('abort', () => tools.delete(tool.name), { once: true })
+    }
+  )
   const context = { registerTool }
   Object.defineProperty(document, 'modelContext', { value: context, configurable: true })
   return { tools, registerTool }
@@ -105,7 +107,9 @@ describe('native WebMCP bridge', () => {
   it('cleans up the earlier navigator registration API once', async () => {
     const { client } = setup()
     const registered = new Map<string, Tool>()
-    const unregisterTool = vi.fn((name: string) => registered.delete(name))
+    const unregisterTool = vi.fn<(name: string) => boolean>((name: string) =>
+      registered.delete(name)
+    )
     vi.stubGlobal('navigator', {
       modelContext: {
         registerTool: (tool: Tool) => registered.set(tool.name, tool),

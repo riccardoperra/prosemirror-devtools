@@ -13,7 +13,7 @@ describe('createProseMirrorDevtoolsSession', () => {
   it('owns plugin timing, attachment, and stale-hook teardown', () => {
     let clock = 10
     vi.spyOn(performance, 'now').mockImplementation(() => clock)
-    const destroy = vi.fn(() => {
+    const destroy = vi.fn<() => void>(() => {
       clock += 7
     })
     const plugin = new Plugin({
@@ -39,7 +39,7 @@ describe('createProseMirrorDevtoolsSession', () => {
       store
     })
     const plugins = session.instrumentPlugins([plugin])
-    const view = createTestView(createTestState('', plugins))
+    const view = createTestView(createTestState({ text: '', plugins }))
     session.attach(view)
 
     view.dispatch(appendTextTransaction(view.state, 'x'))
@@ -71,8 +71,8 @@ describe('createProseMirrorDevtoolsSession', () => {
 
   it('uses private session namespaces for same-id editors in isolated stores', () => {
     let clock = 100
-    const measure = vi.fn()
-    const clearMeasures = vi.fn()
+    const measure = vi.fn<Performance['measure']>()
+    const clearMeasures = vi.fn<Performance['clearMeasures']>()
     const originalPerformance = globalThis.performance
     Object.defineProperty(globalThis, 'performance', {
       configurable: true,
@@ -134,7 +134,7 @@ describe('createProseMirrorDevtoolsSession', () => {
         }
       })
     ])
-    createTestState('', plugins)
+    createTestState({ text: '', plugins })
     session.dispose()
 
     const view = createTestView(createTestState())

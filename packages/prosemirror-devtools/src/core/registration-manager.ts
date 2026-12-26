@@ -35,6 +35,30 @@ function equalRegistrationOptions(
   )
 }
 
+function toAttachOptions(
+  view: EditorView,
+  options: ProseMirrorDevtoolsRegistrationOptions
+): AttachProseMirrorDevtoolsOptions {
+  const attachOptions: AttachProseMirrorDevtoolsOptions = { id: options.id, view }
+  if (options.label !== undefined) attachOptions.label = options.label
+  if (options.sessionId !== undefined) attachOptions.sessionId = options.sessionId
+  if (options.transactionLimit !== undefined) {
+    attachOptions.transactionLimit = options.transactionLimit
+  }
+  if (options.store !== undefined) attachOptions.store = options.store
+  if (options.performanceMarks !== undefined) {
+    attachOptions.performanceMarks = options.performanceMarks
+  }
+  if (options.performanceExtension !== undefined) {
+    attachOptions.performanceExtension = options.performanceExtension
+  }
+  if (options.diagnostics) attachOptions.diagnostics = options.diagnostics
+  if (options.captureProfile !== undefined) attachOptions.captureProfile = options.captureProfile
+  if (options.inspectors !== undefined) attachOptions.inspectors = options.inspectors
+  if (options.getState !== undefined) attachOptions.getState = options.getState
+  return attachOptions
+}
+
 export function createProseMirrorDevtoolsRegistrationManager(): ProseMirrorDevtoolsRegistrationManager {
   let attachment: AttachedProseMirrorDevtools | null = null
   let activeOptions: ProseMirrorDevtoolsRegistrationOptions | null = null
@@ -63,29 +87,7 @@ export function createProseMirrorDevtoolsRegistrationManager(): ProseMirrorDevto
       }
 
       detach()
-      const attachOptions: AttachProseMirrorDevtoolsOptions = {
-        id: options.id,
-        view
-      }
-      if (options.label !== undefined) attachOptions.label = options.label
-      if (options.sessionId !== undefined) attachOptions.sessionId = options.sessionId
-      if (options.transactionLimit !== undefined) {
-        attachOptions.transactionLimit = options.transactionLimit
-      }
-      if (options.store !== undefined) attachOptions.store = options.store
-      if (options.performanceMarks !== undefined) {
-        attachOptions.performanceMarks = options.performanceMarks
-      }
-      if (options.performanceExtension !== undefined) {
-        attachOptions.performanceExtension = options.performanceExtension
-      }
-      if (options.diagnostics) attachOptions.diagnostics = options.diagnostics
-      if (options.captureProfile !== undefined)
-        attachOptions.captureProfile = options.captureProfile
-      if (options.inspectors !== undefined) attachOptions.inspectors = options.inspectors
-      if (options.getState !== undefined) attachOptions.getState = options.getState
-
-      attachment = attachProseMirrorDevtools(attachOptions)
+      attachment = attachProseMirrorDevtools(toAttachOptions(view, options))
       activeOptions = { ...options }
       activeView = view
     },

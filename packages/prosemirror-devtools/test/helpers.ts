@@ -14,7 +14,10 @@ export const testSchema = new Schema({
   }
 })
 
-export function createTestState(text = '', plugins: readonly Plugin[] = []): EditorState {
+export function createTestState({
+  text = '',
+  plugins = []
+}: { text?: string; plugins?: readonly Plugin[] } = {}): EditorState {
   const paragraph = testSchema.node(
     'paragraph',
     null,

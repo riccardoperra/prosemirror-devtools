@@ -3,6 +3,7 @@ import { EditorState, type Transaction } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
 
 import { diffDocuments, type DiffLine } from '../src/panel/features/changes/document-diff'
+import { required } from './required'
 
 const schema = new Schema({
   nodes: {
@@ -61,16 +62,16 @@ describe('document diff', () => {
   it('marks only the changed characters of a field change', () => {
     const lines = diff((tr) => tr.insertText('!', 13)).lines
     const changed = (kind: 'add' | 'del') => {
-      const line = lines.find((entry) => entry.kind === kind)!
-      return line.text.slice(...line.highlight!)
+      const line = required(lines.find((entry) => entry.kind === kind))
+      return line.text.slice(...required(line.highlight))
     }
     expect(changed('del')).toBe('')
     expect(changed('add')).toBe('!')
 
     const level = diff((tr) => tr.setNodeAttribute(0, 'level', 2)).lines
-    const added = level.find((entry) => entry.kind === 'add')!
+    const added = required(level.find((entry) => entry.kind === 'add'))
     expect(added.text).toBe('"attrs": {"level":2}')
-    expect(added.text.slice(...added.highlight!)).toBe('2')
+    expect(added.text.slice(...required(added.highlight))).toBe('2')
   })
 
   it('crops a long text change around the changed characters', () => {
@@ -80,9 +81,11 @@ describe('document diff', () => {
       doc: schema.node('doc', null, schema.node('paragraph', null, schema.text(long)))
     })
     const tr = longState.tr.insertText('X', 151)
-    const added = diffDocuments(longState.doc, tr.doc).lines.find((line) => line.kind === 'add')!
+    const added = required(
+      diffDocuments(longState.doc, tr.doc).lines.find((line) => line.kind === 'add')
+    )
     expect(added.text.length).toBeLessThan(140)
-    expect(added.text.slice(...added.highlight!)).toBe('X')
+    expect(added.text.slice(...required(added.highlight))).toBe('X')
     expect(added.full).toContain(`"${long.slice(0, 150)}X`)
   })
 

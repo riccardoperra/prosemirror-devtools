@@ -61,8 +61,11 @@ export function createNativeWebMcpRegistrar(ownerDocument = globalThis.document)
       const unregister = context.unregisterTool
       if (typeof unregister === 'function') {
         const removeTool = () => unregister.call(context, tool.name)
-        if (signal.aborted) removeTool()
-        else signal.addEventListener('abort', removeTool, { once: true })
+        if (signal.aborted) {
+          removeTool()
+        } else {
+          signal.addEventListener('abort', removeTool, { once: true })
+        }
       }
       signal.throwIfAborted()
       return () => controller.abort()

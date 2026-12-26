@@ -31,21 +31,21 @@ export interface HistoryInspectorOptions {
   readonly plugin?: Plugin
 }
 
-// prosemirror-history does not export its PluginKey, but every history() plugin carries it in its
-// public spec. It is the key undoDepth and redoDepth read, so a state where it resolves is a state
-// those functions describe.
-const historyKey = history().spec.key as PluginKey
+const historyKeyFromPublicSpec = history().spec.key as PluginKey
 
 function depths(state: EditorState): HistoryDepths {
   return { undoDepth: undoDepth(state), redoDepth: redoDepth(state) }
 }
 
+function addToHistoryMode(value: unknown): HistoryTransactionMetadata['addToHistory'] {
+  if (value === false) return 'excluded'
+  return value === undefined ? 'unspecified' : 'included'
+}
+
 function metadata(transaction: Transaction): HistoryTransactionMetadata {
-  const addToHistory: unknown = transaction.getMeta('addToHistory')
   return {
     historyTransaction: isHistoryTransaction(transaction),
-    addToHistory:
-      addToHistory === false ? 'excluded' : addToHistory === undefined ? 'unspecified' : 'included'
+    addToHistory: addToHistoryMode(transaction.getMeta('addToHistory'))
   }
 }
 
@@ -53,7 +53,7 @@ function metadata(transaction: Transaction): HistoryTransactionMetadata {
 export function createHistoryInspector({
   plugin
 }: HistoryInspectorOptions = {}): ProseMirrorInspector<HistoryInspection> {
-  const installed = plugin ?? historyKey
+  const installed = plugin ?? historyKeyFromPublicSpec
   const unavailable: InspectionEvidence<never> = {
     kind: 'unsupported',
     reason:

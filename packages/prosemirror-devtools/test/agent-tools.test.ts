@@ -21,7 +21,7 @@ function setup() {
     store,
     performanceMarks: false
   })
-  const view = createTestView(createTestState('hello'))
+  const view = createTestView(createTestState({ text: 'hello' }))
   session.attach(view)
   cleanups.push(
     () => view.destroy(),
@@ -49,7 +49,8 @@ describe('agent inspection tools', () => {
     })
     const result = execute('prosemirror_inspect', { target, query: { kind: 'document' } })
     expect(result).toMatchObject({ kind: 'available', target, value: { type: 'doc' } })
-    expect(JSON.parse(JSON.stringify(result))).toEqual(result)
+    const wire = JSON.stringify(result)
+    expect(JSON.parse(wire)).toEqual(result)
   })
 
   it('checks expectations without changing editor state and distinguishes missing trace evidence', () => {
@@ -135,7 +136,7 @@ describe('agent inspection tools', () => {
   it('responds only to opted-in Chrome discovery and removes its listener on cleanup', () => {
     const { client } = setup()
     const target = new EventTarget()
-    const respondWith = vi.fn()
+    const respondWith = vi.fn<(tools: ReturnType<typeof createProseMirrorAgentTools>) => void>()
     const event = new Event('devtoolstooldiscovery')
     Object.defineProperty(event, 'respondWith', { value: respondWith })
     const dispose = installProseMirrorChromeBridge(client, { target })

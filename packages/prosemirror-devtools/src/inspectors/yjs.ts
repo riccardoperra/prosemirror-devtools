@@ -67,6 +67,74 @@ export interface YjsInspector extends ProseMirrorInspector<YjsInspection> {
   dispose(): void
 }
 
+const yjsInspectorDescriptor: YjsInspector['descriptor'] = {
+  id: 'yjs',
+  version: '1',
+  label: 'Yjs collaboration',
+  description:
+    "Real Y.Doc transaction/update signals and optional Yjs UndoManager depths. With the binding's sync plugin key, each dispatch is classified from the binding's own metadata. Provider state is application-observed. Signal timing alone does not establish a dispatch origin.",
+  prerequisites: [
+    "A live Yjs 13 document used by this editor's binding",
+    "The binding's sync plugin key to classify dispatch origins",
+    "The binding's own UndoManager for collaborative undo",
+    'Application provider observation for connection and acknowledgements'
+  ]
+}
+
+function originEvidence(
+  origin: unknown,
+  describeOrigin: YjsInspectorOptions['describeOrigin']
+): YjsTransactionInspection['origin'] {
+  try {
+    if (describeOrigin) return { kind: 'available', value: describeOrigin(origin) }
+    if (
+      origin === null ||
+      typeof origin === 'string' ||
+      typeof origin === 'number' ||
+      typeof origin === 'boolean'
+    )
+      return { kind: 'available', value: origin }
+    return {
+      kind: 'unobserved',
+      reason:
+        'This Yjs origin is an object or function. Supply describeOrigin when its identity is known.'
+    }
+  } catch {
+    return { kind: 'error', reason: 'The application Yjs origin description failed.' }
+  }
+}
+
+function classifyDispatchOrigin(
+  key: PluginKey,
+  transaction: ProseMirrorTransaction,
+  yjsTransactionBeingObserved: Transaction | null
+): YjsDispatchOrigin {
+  const meta: unknown = transaction.getMeta(key)
+  if (typeof meta !== 'object' || meta === null) return { kind: 'local' }
+  if (!('isChangeOrigin' in meta) || meta.isChangeOrigin !== true)
+    return 'snapshot' in meta || 'prevSnapshot' in meta
+      ? { kind: 'yjs-snapshot' }
+      : { kind: 'local' }
+  if ('binding' in meta) return { kind: 'yjs-render' }
+  if ('isUndoRedoOperation' in meta && meta.isUndoRedoOperation === true)
+    return { kind: 'yjs-undo-redo' }
+  if (yjsTransactionBeingObserved === null) return { kind: 'yjs-render' }
+  return { kind: yjsTransactionBeingObserved.local ? 'yjs-local-transaction' : 'remote-yjs' }
+}
+
+function undoEvidence(undoManager: UndoManager | undefined): YjsInspection['undo'] {
+  if (!undoManager) {
+    return {
+      kind: 'unobserved',
+      reason: 'No Yjs UndoManager was supplied. prosemirror-history is a different history system.'
+    }
+  }
+  return {
+    kind: 'available',
+    value: { undoDepth: undoManager.undoStack.length, redoDepth: undoManager.redoStack.length }
+  }
+}
+
 /** Observes the actual Y.Doc. The application disposes this observer with its editor/provider. */
 export function createYjsInspector({
   document,
@@ -83,40 +151,6 @@ export function createYjsInspector({
   let transactionSequence = 0
   let observedTransaction: Transaction | null = null
   let updateSequence = 0
-  const originEvidence = (origin: unknown): YjsTransactionInspection['origin'] => {
-    try {
-      if (describeOrigin) return { kind: 'available', value: describeOrigin(origin) }
-      if (
-        origin === null ||
-        typeof origin === 'string' ||
-        typeof origin === 'number' ||
-        typeof origin === 'boolean'
-      )
-        return { kind: 'available', value: origin }
-      return {
-        kind: 'unobserved',
-        reason:
-          'This Yjs origin is an object or function. Supply describeOrigin when its identity is known.'
-      }
-    } catch {
-      return { kind: 'error', reason: 'The application Yjs origin description failed.' }
-    }
-  }
-  // y-prosemirror dispatches a Y.Doc change from its observeDeep handler, which runs between
-  // beforeObserverCalls and afterTransaction of the Y.Doc transaction it applies.
-  const classify = (key: PluginKey, transaction: ProseMirrorTransaction): YjsDispatchOrigin => {
-    const meta: unknown = transaction.getMeta(key)
-    if (typeof meta !== 'object' || meta === null) return { kind: 'local' }
-    if (!('isChangeOrigin' in meta) || meta.isChangeOrigin !== true)
-      return 'snapshot' in meta || 'prevSnapshot' in meta
-        ? { kind: 'yjs-snapshot' }
-        : { kind: 'local' }
-    if ('binding' in meta) return { kind: 'yjs-render' }
-    if ('isUndoRedoOperation' in meta && meta.isUndoRedoOperation === true)
-      return { kind: 'yjs-undo-redo' }
-    if (observedTransaction === null) return { kind: 'yjs-render' }
-    return { kind: observedTransaction.local ? 'yjs-local-transaction' : 'remote-yjs' }
-  }
   const beforeObserverCalls = (transaction: Transaction): void => {
     observedTransaction = transaction
   }
@@ -125,10 +159,11 @@ export function createYjsInspector({
     latestTransaction = {
       sequence: ++transactionSequence,
       local: transaction.local,
-      origin: originEvidence(transaction.origin)
+      origin: originEvidence(transaction.origin, describeOrigin)
     }
   }
   const update = (
+    // oxlint-disable-next-line verify/prefer-options-object -- Yjs calls 'update' listeners with four positional arguments.
     bytes: Uint8Array,
     _origin: unknown,
     _document: Doc,
@@ -164,7 +199,6 @@ export function createYjsInspector({
       return { kind: 'disabled', reason: 'The Yjs observer was disposed.' }
     if (lifecycle === 'document-destroyed')
       return { kind: 'unsupported', reason: 'The Yjs document was destroyed.' }
-    const undoManager = getUndoManager?.()
     return {
       kind: 'available',
       value: {
@@ -176,19 +210,7 @@ export function createYjsInspector({
         dispatchOrigin,
         latestTransaction: latestTransaction === null ? null : structuredClone(latestTransaction),
         latestUpdate: latestUpdate === null ? null : { ...latestUpdate },
-        undo: undoManager
-          ? {
-              kind: 'available',
-              value: {
-                undoDepth: undoManager.undoStack.length,
-                redoDepth: undoManager.redoStack.length
-              }
-            }
-          : {
-              kind: 'unobserved',
-              reason:
-                'No Yjs UndoManager was supplied. prosemirror-history is a different history system.'
-            },
+        undo: undoEvidence(getUndoManager?.()),
         transport: transport?.getSnapshot() ?? {
           kind: 'unobserved',
           reason: 'No application Yjs provider signals were supplied.'
@@ -198,19 +220,7 @@ export function createYjsInspector({
     }
   }
   return {
-    descriptor: {
-      id: 'yjs',
-      version: '1',
-      label: 'Yjs collaboration',
-      description:
-        "Real Y.Doc transaction/update signals and optional Yjs UndoManager depths. With the binding's sync plugin key, each dispatch is classified from the binding's own metadata. Provider state is application-observed. Signal timing alone does not establish a dispatch origin.",
-      prerequisites: [
-        "A live Yjs 13 document used by this editor's binding",
-        "The binding's sync plugin key to classify dispatch origins",
-        "The binding's own UndoManager for collaborative undo",
-        'Application provider observation for connection and acknowledgements'
-      ]
-    },
+    descriptor: yjsInspectorDescriptor,
     read: () =>
       inspect('query', {
         kind: 'unobserved',
@@ -223,9 +233,11 @@ export function createYjsInspector({
           ? {
               kind: 'available',
               value: {
-                root: classify(syncPluginKey, transaction),
+                root: classifyDispatchOrigin(syncPluginKey, transaction, observedTransaction),
                 applied:
-                  appliedTransactions?.map((applied) => classify(syncPluginKey, applied)) ?? null
+                  appliedTransactions?.map((applied) =>
+                    classifyDispatchOrigin(syncPluginKey, applied, observedTransaction)
+                  ) ?? null
               }
             }
           : {

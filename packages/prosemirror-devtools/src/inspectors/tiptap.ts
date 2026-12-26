@@ -24,8 +24,7 @@ export interface TiptapInspectableEditor {
   readonly extensionManager: { readonly extensions: readonly TiptapInspectableExtension[] }
 }
 
-// Mirrors Tiptap's getExtensionField for `priority`: an extension inherits it from its parent.
-function extensionPriority(extension: TiptapInspectableExtension): number | undefined {
+function inheritedExtensionPriority(extension: TiptapInspectableExtension): number | undefined {
   for (
     let current: TiptapInspectableExtension | null | undefined = extension;
     current;
@@ -99,13 +98,16 @@ export function createTiptapInspector({
           for (const key of association?.pluginKeys ?? []) {
             const plugin = key.get(state)
             const index = plugin ? state.plugins.indexOf(plugin) : -1
-            if (index < 0) missingKeys += 1
-            else installedIndices.push(index)
+            if (index < 0) {
+              missingKeys += 1
+            } else {
+              installedIndices.push(index)
+            }
           }
           return {
             name: extension.name,
             type: extension.type,
-            priority: extensionPriority(extension) ?? 100,
+            priority: inheritedExtensionPriority(extension) ?? 100,
             options: serializeInspectionValue(extension.options, limits),
             storage: serializeInspectionValue(Reflect.get(editor.storage, extension.name), limits),
             plugins: association

@@ -27,7 +27,6 @@ export function buildPerformanceSummary(
     durations,
     average: total / Math.max(1, durations.length),
     percentile95: calculatePercentile95(durations),
-    // History is unbounded by default; spreading it as arguments can exceed the engine's limit.
     maximum
   }
 }

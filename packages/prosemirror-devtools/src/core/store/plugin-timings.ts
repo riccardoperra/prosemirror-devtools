@@ -1,3 +1,4 @@
+import { compositeKey } from '../composite-key'
 import type { PluginHook, PluginTimingSummary } from '../types'
 
 export type MutablePluginTimingSummary = {
@@ -14,12 +15,14 @@ export type PluginTimingAggregates = Map<string, MutablePluginTimingSummary>
 
 export function recordPluginTiming(
   aggregates: PluginTimingAggregates,
-  pluginKey: string,
-  pluginLabel: string,
-  hook: PluginHook,
-  duration: number
+  {
+    pluginKey,
+    pluginLabel,
+    hook,
+    duration
+  }: { pluginKey: string; pluginLabel: string; hook: PluginHook; duration: number }
 ): void {
-  const aggregateKey = JSON.stringify([pluginKey, hook])
+  const aggregateKey = compositeKey([pluginKey, hook])
   const aggregate = aggregates.get(aggregateKey) ?? {
     pluginKey,
     pluginLabel,

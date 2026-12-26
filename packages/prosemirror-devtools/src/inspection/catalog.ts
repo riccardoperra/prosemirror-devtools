@@ -1,6 +1,11 @@
 import { uninstrumentedPluginsReason } from '../core/diagnostics'
 import type { RegisteredProseMirrorInstance } from '../core/types'
-import type { InspectionCatalog, InspectionCapability, InspectionQuery } from './types'
+import type {
+  InspectionCatalog,
+  InspectionCapability,
+  InspectionEvidence,
+  InspectionQuery
+} from './types'
 
 export const inspectionQueryCatalog: InspectionCatalog['queries'] = [
   {
@@ -67,10 +72,32 @@ export const inspectionQueryCatalog: InspectionCatalog['queries'] = [
   }
 ]
 
+const diagnosticQueryKinds = new Set<InspectionQuery['kind']>([
+  'events',
+  'decorations',
+  'nodeViews'
+])
+
+function queryEvidence(
+  kind: InspectionQuery['kind'],
+  instance: RegisteredProseMirrorInstance,
+  uninstrumented: string | null
+): InspectionEvidence<true> {
+  if (diagnosticQueryKinds.has(kind) && !instance.diagnostics)
+    return { kind: 'disabled', reason: 'Diagnostics were not enabled for this session.' }
+  if (diagnosticQueryKinds.has(kind) && uninstrumented)
+    return { kind: 'unobserved', reason: uninstrumented }
+  if (
+    (kind === 'contributions' || kind === 'contribution') &&
+    !instance.inspection?.inspectors.length
+  )
+    return { kind: 'unsupported', reason: 'No semantic inspectors are registered.' }
+  return { kind: 'available', value: true }
+}
+
 export function inspectionCapabilities(
   instance: RegisteredProseMirrorInstance
 ): readonly InspectionCapability[] {
-  const diagnostics = new Set<InspectionQuery['kind']>(['events', 'decorations', 'nodeViews'])
   const uninstrumented = uninstrumentedPluginsReason(instance.diagnostics?.getSnapshot())
   return [
     ...inspectionQueryCatalog.map((query): InspectionCapability => ({
@@ -80,15 +107,7 @@ export function inspectionCapabilities(
       description: query.description,
       prerequisites: query.prerequisites,
       queries: [query.kind],
-      evidence:
-        diagnostics.has(query.kind) && !instance.diagnostics
-          ? { kind: 'disabled', reason: 'Diagnostics were not enabled for this session.' }
-          : diagnostics.has(query.kind) && uninstrumented
-            ? { kind: 'unobserved', reason: uninstrumented }
-            : (query.kind === 'contributions' || query.kind === 'contribution') &&
-                !instance.inspection?.inspectors.length
-              ? { kind: 'unsupported', reason: 'No semantic inspectors are registered.' }
-              : { kind: 'available', value: true }
+      evidence: queryEvidence(query.kind, instance, uninstrumented)
     })),
     ...(instance.inspection?.inspectors ?? []).map((inspector): InspectionCapability => ({
       ...inspector.descriptor,

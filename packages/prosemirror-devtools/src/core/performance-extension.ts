@@ -5,6 +5,7 @@ import type {
   DevtoolsMarkerTone,
   DevtoolsPerformanceExtensionOptions,
   PluginHook,
+  PluginTiming,
   TransactionRecord
 } from './types'
 
@@ -137,13 +138,16 @@ function hookTrack(hook: PluginHook): string {
     : 'View update'
 }
 
-function trackDetail(
-  track: string,
-  trackGroup: string,
-  color: DevToolsColor,
-  properties: [string, string][],
+type TrackEntry = {
+  track: string
+  color: DevToolsColor
+  properties: [string, string][]
   tooltipText: string
-): unknown {
+}
+
+type EntryTiming = { startOffset: number; duration: number }
+
+function trackDetail(trackGroup: string, { track, color, properties, tooltipText }: TrackEntry) {
   return {
     devtools: {
       dataType: 'track-entry',
@@ -171,12 +175,209 @@ function markerDetail(
   }
 }
 
+class PerformanceEntryWriter {
+  readonly references: PerformanceExtensionEntryReference[] = []
+  readonly record: TransactionRecord
+  readonly options: ResolvedPerformanceExtensionOptions
+  readonly suffix: string
+  readonly #performance: Performance
+  readonly #clockStartedAt: number
+
+  constructor({
+    performance,
+    record,
+    clockStartedAt,
+    options
+  }: {
+    performance: Performance
+    record: TransactionRecord
+    clockStartedAt: number
+    options: ResolvedPerformanceExtensionOptions
+  }) {
+    this.record = record
+    this.options = options
+    this.suffix = `${record.instanceId} #${record.id} [${record.sessionId}]`
+    this.#performance = performance
+    this.#clockStartedAt = clockStartedAt
+  }
+
+  tryMeasureTrack(name: string, timing: EntryTiming, entry: TrackEntry): void {
+    try {
+      this.#performance.measure(name, {
+        start: this.#clockStartedAt + timing.startOffset,
+        duration: Math.max(0, timing.duration),
+        detail: trackDetail(this.options.trackGroup, entry)
+      })
+      this.references.push({ name, type: 'measure' })
+    } catch {
+      return
+    }
+  }
+
+  tryMarkTimeline(name: string, startOffset: number, detail: unknown): void {
+    try {
+      this.#performance.mark(name, { startTime: this.#clockStartedAt + startOffset, detail })
+      this.references.push({ name, type: 'mark' })
+    } catch {
+      return
+    }
+  }
+}
+
+function dispatchColor(record: TransactionRecord, dispatcher: 'default' | 'custom'): DevToolsColor {
+  if (record.error) return 'error'
+  return dispatcher === 'custom' ? 'tertiary' : 'primary'
+}
+
+function emitDispatchEntry(writer: PerformanceEntryWriter): void {
+  const { record } = writer
+  const customDuration = record.customDispatchDuration
+  const dispatcher = typeof customDuration === 'number' ? 'custom' : 'default'
+  const properties: [string, string][] = [
+    ['Editor', record.instanceId],
+    ['Session', record.sessionId],
+    ['Dispatcher', dispatcher],
+    ['Status', record.applicationStatus],
+    ['Steps', String(record.stepCount)],
+    ['Applied transactions', String(record.appliedTransactionCount ?? 'unknown')],
+    ['Appended transactions', String(record.appendedTransactionCount ?? 'unknown')],
+    ['Duration', `${record.totalDuration.toFixed(2)} ms`]
+  ]
+  if (typeof customDuration === 'number') {
+    properties.push(['Custom callback duration', `${customDuration.toFixed(2)} ms`])
+  }
+  writer.tryMeasureTrack(
+    `Dispatch #${record.id} · ${record.instanceId} · ${record.sessionId}`,
+    { startOffset: 0, duration: record.totalDuration },
+    {
+      track: 'Dispatches',
+      color: dispatchColor(record, dispatcher),
+      properties,
+      tooltipText: `Dispatch #${record.id} · ${dispatcher} · ${record.totalDuration.toFixed(2)} ms`
+    }
+  )
+}
+
+function emitPhaseEntries(
+  writer: PerformanceEntryWriter,
+  phaseTimings: readonly PerformancePhaseTiming[]
+): void {
+  const { record, options, suffix } = writer
+  for (const [index, timing] of phaseTimings.entries()) {
+    if (timing.phase === 'customDispatch') continue
+    const track = phaseTrack(timing.phase)
+    writer.tryMeasureTrack(`${track} · ${suffix} · ${index + 1}`, timing, {
+      track: options.grouping === 'dispatch' ? 'Dispatches' : track,
+      color: timing.phase === 'apply' ? 'primary-dark' : 'secondary-dark',
+      properties: [
+        ['Editor', record.instanceId],
+        ['Dispatch', `#${record.id}`],
+        ['Phase', track],
+        ['Duration', `${timing.duration.toFixed(2)} ms`]
+      ],
+      tooltipText: `${track} · ${timing.duration.toFixed(2)} ms`
+    })
+  }
+}
+
+function emitCustomCodeEntries(
+  writer: PerformanceEntryWriter,
+  phaseTimings: readonly PerformancePhaseTiming[]
+): void {
+  const { record, options, suffix } = writer
+  const customCodeTimings = findCustomCodeTimings(phaseTimings).filter(
+    (timing) => timing.duration >= options.customCodeThresholdMs
+  )
+  for (const [index, timing] of customCodeTimings.entries()) {
+    const endOffset = timing.startOffset + timing.duration
+    writer.tryMeasureTrack(`Custom code · ${suffix} · ${index + 1}`, timing, {
+      track: options.grouping === 'dispatch' ? 'Dispatches' : 'Custom code',
+      color: 'tertiary-light',
+      properties: [
+        ['Editor', record.instanceId],
+        ['Dispatch', `#${record.id}`],
+        ['Start offset', `${timing.startOffset.toFixed(2)} ms`],
+        ['End offset', `${endOffset.toFixed(2)} ms`],
+        ['Duration', `${timing.duration.toFixed(2)} ms`],
+        ['Attribution', 'Outside observed state apply and view update']
+      ],
+      tooltipText: `Custom code · ${timing.duration.toFixed(2)} ms`
+    })
+  }
+}
+
+function pluginHookTrack(
+  grouping: ResolvedPerformanceExtensionOptions['grouping'],
+  timing: PluginTiming
+): string {
+  if (grouping === 'dispatch') return 'Dispatches'
+  return grouping === 'plugin' ? `Plugin · ${timing.pluginLabel}` : hookTrack(timing.hook)
+}
+
+function emitPluginHookEntries(writer: PerformanceEntryWriter): void {
+  const { record, options, suffix } = writer
+  for (const [index, timing] of record.timings.entries()) {
+    if (timing.duration < options.pluginHookThresholdMs) continue
+    writer.tryMeasureTrack(
+      `${timing.pluginLabel} · ${timing.hook} · ${suffix} · ${index + 1}`,
+      timing,
+      {
+        track: pluginHookTrack(options.grouping, timing),
+        color: hookColor(timing.hook),
+        properties: [
+          ['Plugin key', timing.pluginKey],
+          ['Hook', timing.hook],
+          ['Dispatch', `#${record.id}`],
+          ['Duration', `${timing.duration.toFixed(2)} ms`]
+        ],
+        tooltipText: `${timing.hook} · ${timing.duration.toFixed(2)} ms`
+      }
+    )
+  }
+}
+
+function emitMarkerEntry(
+  writer: PerformanceEntryWriter,
+  marker: DevtoolsMarker,
+  index: number
+): void {
+  const { record, options, suffix } = writer
+  const name = `${marker.label} · ${suffix} · ${index + 1}`
+  const properties = markerProperties(marker, record)
+  const color = toneColor(marker.tone)
+  const duration = marker.duration
+  if (typeof duration === 'number') {
+    const tooltipText = `${marker.label} · ${duration.toFixed(2)} ms`
+    writer.tryMeasureTrack(
+      name,
+      { startOffset: marker.startOffset, duration },
+      { track: 'Markers', color, properties, tooltipText }
+    )
+    return
+  }
+  const tooltipText = marker.label
+  writer.tryMeasureTrack(
+    `${name} · track`,
+    { startOffset: marker.startOffset, duration: 0 },
+    { track: 'Markers', color, properties, tooltipText }
+  )
+  if (options.timelineMarkers) {
+    writer.tryMarkTimeline(name, marker.startOffset, markerDetail(color, properties, tooltipText))
+  }
+}
+
 /** Emit Chrome DevTools Performance extension entries without affecting editor execution. */
 export function emitPerformanceExtensionEntries(
   record: TransactionRecord,
-  clockStartedAt: number,
-  options: ResolvedPerformanceExtensionOptions | null,
-  phaseTimings: readonly PerformancePhaseTiming[]
+  {
+    clockStartedAt,
+    options,
+    phaseTimings
+  }: {
+    clockStartedAt: number
+    options: ResolvedPerformanceExtensionOptions | null
+    phaseTimings: readonly PerformancePhaseTiming[]
+  }
 ): PerformanceExtensionEntryReference[] {
   if (!options) return []
   const performance = globalThis.performance
@@ -187,179 +388,27 @@ export function emitPerformanceExtensionEntries(
   ) {
     return []
   }
-
-  const references: PerformanceExtensionEntryReference[] = []
-  const sessionLabel = record.sessionId
-  const suffix = `${record.instanceId} #${record.id} [${sessionLabel}]`
-  const measure = (name: string, start: number, duration: number, detail: unknown): void => {
-    try {
-      performance.measure(name, {
-        start,
-        duration: Math.max(0, duration),
-        detail
-      })
-      references.push({ name, type: 'measure' })
-    } catch {
-      // The extensibility payload is optional and must never affect dispatch.
-    }
-  }
-
-  if (options.dispatches) {
-    const dispatcher = record.customDispatchDuration == null ? 'default' : 'custom'
-    const dispatchProperties: [string, string][] = [
-      ['Editor', record.instanceId],
-      ['Session', record.sessionId],
-      ['Dispatcher', dispatcher],
-      ['Status', record.applicationStatus],
-      ['Steps', String(record.stepCount)],
-      ['Applied transactions', String(record.appliedTransactionCount ?? 'unknown')],
-      ['Appended transactions', String(record.appendedTransactionCount ?? 'unknown')],
-      ['Duration', `${record.totalDuration.toFixed(2)} ms`]
-    ]
-    if (record.customDispatchDuration != null) {
-      dispatchProperties.push([
-        'Custom callback duration',
-        `${record.customDispatchDuration.toFixed(2)} ms`
-      ])
-    }
-    measure(
-      `Dispatch #${record.id} · ${record.instanceId} · ${sessionLabel}`,
-      clockStartedAt,
-      record.totalDuration,
-      trackDetail(
-        'Dispatches',
-        options.trackGroup,
-        record.error ? 'error' : dispatcher === 'custom' ? 'tertiary' : 'primary',
-        dispatchProperties,
-        `Dispatch #${record.id} · ${dispatcher} · ${record.totalDuration.toFixed(2)} ms`
-      )
-    )
-  }
-
-  if (options.phases) {
-    for (const [index, timing] of phaseTimings.entries()) {
-      if (timing.phase === 'customDispatch') continue
-      const track = phaseTrack(timing.phase)
-      measure(
-        `${track} · ${suffix} · ${index + 1}`,
-        clockStartedAt + timing.startOffset,
-        timing.duration,
-        trackDetail(
-          options.grouping === 'dispatch' ? 'Dispatches' : track,
-          options.trackGroup,
-          timing.phase === 'apply' ? 'primary-dark' : 'secondary-dark',
-          [
-            ['Editor', record.instanceId],
-            ['Dispatch', `#${record.id}`],
-            ['Phase', track],
-            ['Duration', `${timing.duration.toFixed(2)} ms`]
-          ],
-          `${track} · ${timing.duration.toFixed(2)} ms`
-        )
-      )
-    }
-  }
-
-  if (options.customCode) {
-    const customCodeTimings = findCustomCodeTimings(phaseTimings).filter(
-      (timing) => timing.duration >= options.customCodeThresholdMs
-    )
-    for (const [index, timing] of customCodeTimings.entries()) {
-      const endOffset = timing.startOffset + timing.duration
-      measure(
-        `Custom code · ${suffix} · ${index + 1}`,
-        clockStartedAt + timing.startOffset,
-        timing.duration,
-        trackDetail(
-          options.grouping === 'dispatch' ? 'Dispatches' : 'Custom code',
-          options.trackGroup,
-          'tertiary-light',
-          [
-            ['Editor', record.instanceId],
-            ['Dispatch', `#${record.id}`],
-            ['Start offset', `${timing.startOffset.toFixed(2)} ms`],
-            ['End offset', `${endOffset.toFixed(2)} ms`],
-            ['Duration', `${timing.duration.toFixed(2)} ms`],
-            ['Attribution', 'Outside observed state apply and view update']
-          ],
-          `Custom code · ${timing.duration.toFixed(2)} ms`
-        )
-      )
-    }
-  }
-
-  if (options.pluginHooks) {
-    for (const [index, timing] of record.timings.entries()) {
-      if (timing.duration < options.pluginHookThresholdMs) continue
-      measure(
-        `${timing.pluginLabel} · ${timing.hook} · ${suffix} · ${index + 1}`,
-        clockStartedAt + timing.startOffset,
-        timing.duration,
-        trackDetail(
-          options.grouping === 'dispatch'
-            ? 'Dispatches'
-            : options.grouping === 'plugin'
-              ? `Plugin · ${timing.pluginLabel}`
-              : hookTrack(timing.hook),
-          options.trackGroup,
-          hookColor(timing.hook),
-          [
-            ['Plugin key', timing.pluginKey],
-            ['Hook', timing.hook],
-            ['Dispatch', `#${record.id}`],
-            ['Duration', `${timing.duration.toFixed(2)} ms`]
-          ],
-          `${timing.hook} · ${timing.duration.toFixed(2)} ms`
-        )
-      )
-    }
-  }
-
+  const writer = new PerformanceEntryWriter({ performance, record, clockStartedAt, options })
+  if (options.dispatches) emitDispatchEntry(writer)
+  if (options.phases) emitPhaseEntries(writer, phaseTimings)
+  if (options.customCode) emitCustomCodeEntries(writer, phaseTimings)
+  if (options.pluginHooks) emitPluginHookEntries(writer)
   if (options.markers) {
     for (const [index, marker] of (record.markers ?? []).entries()) {
-      const name = `${marker.label} · ${suffix} · ${index + 1}`
-      const properties = markerProperties(marker, record)
-      const tooltip =
-        marker.duration == null
-          ? marker.label
-          : `${marker.label} · ${marker.duration.toFixed(2)} ms`
-      if (marker.duration == null) {
-        measure(
-          `${name} · track`,
-          clockStartedAt + marker.startOffset,
-          0,
-          trackDetail('Markers', options.trackGroup, toneColor(marker.tone), properties, tooltip)
-        )
-        if (options.timelineMarkers) {
-          try {
-            performance.mark(name, {
-              startTime: clockStartedAt + marker.startOffset,
-              detail: markerDetail(toneColor(marker.tone), properties, tooltip)
-            })
-            references.push({ name, type: 'mark' })
-          } catch {
-            // See the measure guard above.
-          }
-        }
-      } else {
-        measure(
-          name,
-          clockStartedAt + marker.startOffset,
-          marker.duration,
-          trackDetail('Markers', options.trackGroup, toneColor(marker.tone), properties, tooltip)
-        )
-      }
+      emitMarkerEntry(writer, marker, index)
     }
   }
-
-  return references
+  return writer.references
 }
 
 export function clearPerformanceExtensionEntries(
   references: readonly PerformanceExtensionEntryReference[]
 ): void {
   for (const reference of references) {
-    if (reference.type === 'mark') globalThis.performance?.clearMarks?.(reference.name)
-    else globalThis.performance?.clearMeasures?.(reference.name)
+    if (reference.type === 'mark') {
+      globalThis.performance?.clearMarks?.(reference.name)
+    } else {
+      globalThis.performance?.clearMeasures?.(reference.name)
+    }
   }
 }

@@ -78,7 +78,7 @@ export function createTransactionMeasurement({
   transaction: Transaction
   beforeState: EditorState
   performanceMarks: boolean
-  performanceExtension?: boolean | DevtoolsPerformanceExtensionOptions
+  performanceExtension?: boolean | DevtoolsPerformanceExtensionOptions | undefined
   captureDetailed?: boolean
   parentDispatchId?: number | null
 }): InternalTransactionMeasurement {
@@ -112,23 +112,6 @@ export function createTransactionMeasurement({
   }
 }
 
-export function recordTransactionPhase(
-  measurement: InternalTransactionMeasurement,
-  phase: 'apply' | 'viewUpdate' | 'customDispatch',
-  duration: number,
-  startedAt?: number
-): void {
-  if (!measurement.captureDetailed) return
-  const safeDuration = Math.max(0, duration)
-  measurement.phases[phase] = (measurement.phases[phase] ?? 0) + safeDuration
-  if (startedAt == null) return
-  measurement.phaseTimings.push({
-    phase,
-    startOffset: Math.max(0, startedAt - measurement.clockStartedAt),
-    duration: safeDuration
-  })
-}
-
 export function referenceMeasuredTransaction(
   measurement: InternalTransactionMeasurement,
   transaction: Transaction
@@ -138,6 +121,14 @@ export function referenceMeasuredTransaction(
   const id = measurement.transactionIds.size
   measurement.transactionIds.set(transaction, id)
   return id
+}
+
+function transactionOrigin(
+  id: number,
+  append: TransactionProvenance['appends'][number] | undefined
+): TransactionProvenance['transactions'][number]['origin'] {
+  if (id === 0) return { kind: 'root' }
+  return append ? { kind: 'append', pluginKey: append.pluginKey } : { kind: 'unknown' }
 }
 
 export function readTransactionProvenance(
@@ -155,12 +146,7 @@ export function readTransactionProvenance(
       return {
         id,
         appliedIndex: appliedIndex < 0 ? null : appliedIndex,
-        origin:
-          id === 0
-            ? { kind: 'root' }
-            : append
-              ? { kind: 'append', pluginKey: append.pluginKey }
-              : { kind: 'unknown' }
+        origin: transactionOrigin(id, append)
       }
     }),
     filters: measurement.filters,
@@ -168,17 +154,25 @@ export function readTransactionProvenance(
   }
 }
 
+function recordOptionalUserTimingMeasure(
+  name: string,
+  options: PerformanceMeasureOptions
+): boolean {
+  try {
+    globalThis.performance.measure(name, options)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export function finishTransactionClock(measurement: InternalTransactionMeasurement): number {
   const totalDuration = Math.max(0, monotonicNow() - measurement.clockStartedAt)
-  if (!measurement.measureName) return totalDuration
-
-  try {
-    globalThis.performance.measure(measurement.measureName, {
+  if (measurement.measureName) {
+    recordOptionalUserTimingMeasure(measurement.measureName, {
       start: measurement.clockStartedAt,
       duration: totalDuration
     })
-  } catch {
-    // User Timing is optional and must never interfere with editor dispatch.
   }
   return totalDuration
 }

@@ -3,6 +3,7 @@ import type { EditorView } from 'prosemirror-view'
 
 import { claimDispatchCapture } from './dispatch/capture-owner'
 import { createCustomDispatchRecorder, recordDefaultDispatch } from './dispatch/record-dispatch'
+import { reportInspectorFailure } from './report-failure'
 import { createDevtoolsSessionId } from './session-id'
 import { prosemirrorDevtoolsStore } from './store/create-devtools-store'
 import type {
@@ -83,10 +84,7 @@ export function attachProseMirrorDevtools(
         >[0])
       }
     } catch (restoreError) {
-      console.error(
-        '[prosemirror-inspector] Could not restore dispatch after attachment failed.',
-        restoreError
-      )
+      reportInspectorFailure('Could not restore dispatch after attachment failed.', restoreError)
     } finally {
       unregister()
       customDispatchRecorder?.dispose()

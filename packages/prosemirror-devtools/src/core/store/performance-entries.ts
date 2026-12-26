@@ -16,12 +16,11 @@ export function createPerformanceEntryStore(): PerformanceEntryStore {
 
   return {
     emit(record, measurement) {
-      const references = emitPerformanceExtensionEntries(
-        record,
-        measurement.clockStartedAt,
-        measurement.performanceExtension,
-        measurement.phaseTimings
-      )
+      const references = emitPerformanceExtensionEntries(record, {
+        clockStartedAt: measurement.clockStartedAt,
+        options: measurement.performanceExtension,
+        phaseTimings: measurement.phaseTimings
+      })
       if (references.length > 0) entries.set(record, references)
     },
     clear(record) {

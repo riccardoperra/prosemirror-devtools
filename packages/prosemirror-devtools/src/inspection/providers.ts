@@ -1,5 +1,6 @@
 import type { EditorState, Plugin } from 'prosemirror-state'
 
+import type { SerializedValue } from '../core/types'
 import {
   resolveInspectionLimits,
   serializeInspectorEvidence,
@@ -13,6 +14,27 @@ export interface PluginStateInspectorOptions<T> {
   readonly plugin: Plugin<T>
   readonly serialize: (value: T, state: EditorState) => unknown
   readonly limits?: Partial<InspectionLimits>
+}
+
+function sameOrderedValue(left: SerializedValue, right: SerializedValue): boolean {
+  if (Array.isArray(left) || Array.isArray(right))
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => sameOrderedValue(value, right[index] ?? null))
+    )
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object')
+    return left === right
+  const leftKeys = Object.keys(left)
+  const rightKeys = Object.keys(right)
+  return (
+    leftKeys.length === rightKeys.length &&
+    leftKeys.every(
+      (key, index) =>
+        key === rightKeys[index] && sameOrderedValue(left[key] ?? null, right[key] ?? null)
+    )
+  )
 }
 
 export function createPluginStateInspector<T>(
@@ -54,7 +76,7 @@ export function createPluginStateInspector<T>(
         value: {
           before: { kind: 'available', value: before.value },
           after: { kind: 'available', value: after.value },
-          changed: JSON.stringify(before.value) !== JSON.stringify(after.value),
+          changed: !sameOrderedValue(before.value, after.value),
           scope: 'synchronous-dispatch',
           externalMutations: 'unobserved'
         }

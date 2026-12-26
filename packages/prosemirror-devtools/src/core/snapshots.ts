@@ -82,8 +82,7 @@ export function isSerializedDocument(value: unknown): value is SerializedValue {
   )
 }
 
-export function isSavedSnapshot(value: unknown): value is SavedSnapshot {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+function hasSnapshotMetadata(value: object): boolean {
   return (
     'id' in value &&
     typeof value.id === 'string' &&
@@ -93,7 +92,22 @@ export function isSavedSnapshot(value: unknown): value is SavedSnapshot {
     typeof value.name === 'string' &&
     'createdAt' in value &&
     typeof value.createdAt === 'number' &&
-    Number.isFinite(value.createdAt) &&
+    Number.isFinite(value.createdAt)
+  )
+}
+
+function writeStorageBestEffort(write: () => void): void {
+  try {
+    write()
+  } catch {
+    return
+  }
+}
+
+export function isSavedSnapshot(value: unknown): value is SavedSnapshot {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  return (
+    hasSnapshotMetadata(value) &&
     'doc' in value &&
     isSerializedDocument(value.doc) &&
     'selection' in value &&
@@ -114,15 +128,13 @@ export function loadSnapshots(instanceId: string, storage?: Storage): SavedSnaps
     const legacy = target.getItem(legacyKey)
     if (legacy === null) return []
     const migrated = parseSnapshotList(JSON.parse(legacy) as unknown) ?? []
-    try {
+    writeStorageBestEffort(() => {
       target.setItem(
         keyFor(instanceId),
         JSON.stringify({ version: STORAGE_VERSION, snapshots: migrated })
       )
       target.removeItem(legacyKey)
-    } catch {
-      // Migration writes are best effort; a readable legacy snapshot remains useful.
-    }
+    })
     return migrated
   } catch {
     return []
@@ -136,12 +148,9 @@ export function persistSnapshots(
 ): void {
   const target = storageFor(storage)
   if (!target) return
-  try {
+  writeStorageBestEffort(() => {
     target.setItem(keyFor(instanceId), JSON.stringify({ version: STORAGE_VERSION, snapshots }))
-  } catch {
-    // Storage may be unavailable, private, or above quota. Keeping the in-memory
-    // snapshot is still useful, so persistence failures remain non-fatal.
-  }
+  })
 }
 
 export function createSnapshot(
@@ -167,6 +176,17 @@ export function restoreDocument(
   view.dispatch(prepareDocumentRestore(view, doc, selection).transaction.scrollIntoView())
 }
 
+function restoreSelectionUnlessStale(
+  transaction: Transaction,
+  selection: object
+): Transaction | null {
+  try {
+    return transaction.setSelection(Selection.fromJSON(transaction.doc, selection))
+  } catch {
+    return null
+  }
+}
+
 export function prepareDocumentRestore(
   view: EditorView,
   doc: SerializedValue,
@@ -186,16 +206,13 @@ export function prepareDocumentRestore(
   for (const [attribute, value] of Object.entries(nextDoc.attrs)) {
     transaction = transaction.setDocAttribute(attribute, value)
   }
-  let selectionRestored = false
-  if (selection && typeof selection === 'object' && !Array.isArray(selection)) {
-    try {
-      transaction = transaction.setSelection(Selection.fromJSON(transaction.doc, selection))
-      selectionRestored = true
-    } catch {
-      // A stale selection should not prevent restoring a valid document.
-    }
-  }
-  return { transaction, selectionRestored }
+  const withSelection =
+    selection && typeof selection === 'object' && !Array.isArray(selection)
+      ? restoreSelectionUnlessStale(transaction, selection)
+      : null
+  return withSelection
+    ? { transaction: withSelection, selectionRestored: true }
+    : { transaction, selectionRestored: false }
 }
 
 export function restoreSnapshot(view: EditorView, snapshot: SavedSnapshot): void {
@@ -217,8 +234,11 @@ export function compareSnapshots(
   const differences: SnapshotDifference[] = []
   let truncated = false
   const add = (difference: SnapshotDifference): void => {
-    if (differences.length < limit) differences.push(difference)
-    else truncated = true
+    if (differences.length < limit) {
+      differences.push(difference)
+    } else {
+      truncated = true
+    }
   }
   const visit = (previous: SerializedValue, next: SerializedValue, path: string): void => {
     if (previous === next || truncated) return
@@ -235,8 +255,11 @@ export function compareSnapshots(
         `${path}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`
       for (const [key, value] of left) {
         const nextValue = right.get(key)
-        if (nextValue === undefined) add({ kind: 'removed', path: segment(key), before: value })
-        else visit(value, nextValue, segment(key))
+        if (nextValue === undefined) {
+          add({ kind: 'removed', path: segment(key), before: value })
+        } else {
+          visit(value, nextValue, segment(key))
+        }
         right.delete(key)
         if (truncated) return
       }

@@ -40,7 +40,6 @@ export interface DevtoolsDataAccess {
   readonly actions: DevtoolsDataActions
 }
 
-/** Exposes a live store value without leaking any write capability to panel integrations. */
 function readable<T>(
   get: () => T,
   subscribe: (listener: () => void) => () => void

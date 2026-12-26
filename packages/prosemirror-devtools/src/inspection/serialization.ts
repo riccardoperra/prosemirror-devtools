@@ -34,11 +34,7 @@ export function resolveInspectionLimits(
   }
 }
 
-/** Copy JSON data without invoking application getters or toJSON methods. */
-export function serializeInspectionValue(
-  value: unknown,
-  limits: InspectionLimits = defaultInspectionLimits
-): InspectionEvidence {
+function createJsonCopier(limits: InspectionLimits): (value: unknown) => SerializedValue {
   let nodes = 0
   let bytes = 0
   const ancestors = new Set<object>()
@@ -46,24 +42,57 @@ export function serializeInspectionValue(
     bytes += count
     if (bytes > limits.maxBytes) throw new RangeError('The serialized value exceeds maxBytes.')
   }
-  const visit = (input: unknown, depth: number): SerializedValue => {
-    if (++nodes > limits.maxNodes) throw new RangeError('The serialized value exceeds maxNodes.')
-    if (depth > limits.maxDepth) throw new RangeError('The serialized value exceeds maxDepth.')
-    if (input === null || typeof input === 'boolean') {
-      reserve(input === null ? 4 : input ? 4 : 5)
+  const copyScalar = (input: unknown): SerializedValue => {
+    if (input === null) {
+      reserve(4)
+      return input
+    }
+    if (typeof input === 'boolean') {
+      reserve(input ? 4 : 5)
       return input
     }
     if (typeof input === 'number' && Number.isFinite(input)) {
       reserve(String(input).length)
       return input
     }
-    if (typeof input === 'string') {
-      if (input.length > limits.maxStringLength)
-        throw new RangeError('The serialized value exceeds maxStringLength.')
-      reserve(new TextEncoder().encode(JSON.stringify(input)).length)
-      return input
+    if (typeof input !== 'string') throw new TypeError('The value contains non-JSON data.')
+    if (input.length > limits.maxStringLength)
+      throw new RangeError('The serialized value exceeds maxStringLength.')
+    reserve(new TextEncoder().encode(JSON.stringify(input)).length)
+    return input
+  }
+  const copyArray = (input: readonly unknown[], depth: number): SerializedValue[] => {
+    const result: SerializedValue[] = []
+    if (input.length > limits.maxNodes - nodes)
+      throw new RangeError('The serialized value exceeds maxNodes.')
+    for (let index = 0; index < input.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(input, String(index))
+      if (!descriptor || !('value' in descriptor))
+        throw new TypeError('The value contains an accessor or sparse array.')
+      if (index > 0) reserve(1)
+      result.push(copy(descriptor.value, depth + 1))
     }
-    if (typeof input !== 'object') throw new TypeError('The value contains non-JSON data.')
+    return result
+  }
+  const copyRecord = (input: object, depth: number): SerializedValue => {
+    const result: { [key: string]: SerializedValue } = {}
+    for (const key of Object.keys(input)) {
+      const descriptor = Object.getOwnPropertyDescriptor(input, key)
+      if (!descriptor || !('value' in descriptor))
+        throw new TypeError('The value contains an accessor.')
+      if (key.length > limits.maxStringLength)
+        throw new RangeError('The serialized key exceeds maxStringLength.')
+      reserve(new TextEncoder().encode(JSON.stringify(key)).length + 2)
+      Object.defineProperty(result, key, {
+        value: copy(descriptor.value, depth + 1),
+        enumerable: true,
+        writable: true,
+        configurable: true
+      })
+    }
+    return result
+  }
+  const copyObject = (input: object, depth: number): SerializedValue => {
     if (ancestors.has(input)) throw new TypeError('The value contains a cycle.')
     const array = Array.isArray(input)
     if (
@@ -75,41 +104,28 @@ export function serializeInspectionValue(
     ancestors.add(input)
     reserve(2)
     try {
-      if (array) {
-        const result: SerializedValue[] = []
-        if (input.length > limits.maxNodes - nodes)
-          throw new RangeError('The serialized value exceeds maxNodes.')
-        for (let index = 0; index < input.length; index += 1) {
-          const descriptor = Object.getOwnPropertyDescriptor(input, String(index))
-          if (!descriptor || !('value' in descriptor))
-            throw new TypeError('The value contains an accessor or sparse array.')
-          if (index > 0) reserve(1)
-          result.push(visit(descriptor.value, depth + 1))
-        }
-        return result
-      }
-      const result: { [key: string]: SerializedValue } = {}
-      for (const key of Object.keys(input)) {
-        const descriptor = Object.getOwnPropertyDescriptor(input, key)
-        if (!descriptor || !('value' in descriptor))
-          throw new TypeError('The value contains an accessor.')
-        if (key.length > limits.maxStringLength)
-          throw new RangeError('The serialized key exceeds maxStringLength.')
-        reserve(new TextEncoder().encode(JSON.stringify(key)).length + 2)
-        Object.defineProperty(result, key, {
-          value: visit(descriptor.value, depth + 1),
-          enumerable: true,
-          writable: true,
-          configurable: true
-        })
-      }
-      return result
+      return array ? copyArray(input, depth) : copyRecord(input, depth)
     } finally {
       ancestors.delete(input)
     }
   }
+  const copy = (input: unknown, depth: number): SerializedValue => {
+    if (++nodes > limits.maxNodes) throw new RangeError('The serialized value exceeds maxNodes.')
+    if (depth > limits.maxDepth) throw new RangeError('The serialized value exceeds maxDepth.')
+    return typeof input === 'object' && input !== null
+      ? copyObject(input, depth)
+      : copyScalar(input)
+  }
+  return (value) => copy(value, 0)
+}
+
+/** Copy JSON data without invoking application getters or toJSON methods. */
+export function serializeInspectionValue(
+  value: unknown,
+  limits: InspectionLimits = defaultInspectionLimits
+): InspectionEvidence {
   try {
-    return { kind: 'available', value: visit(value, 0) }
+    return { kind: 'available', value: createJsonCopier(limits)(value) }
   } catch (error) {
     return { kind: 'error', reason: describeInspectionError(error) }
   }

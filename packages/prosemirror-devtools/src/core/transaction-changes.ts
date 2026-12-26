@@ -48,11 +48,11 @@ function documentChange(
   }
   const from = before.content.findDiffStart(after.content)
   if (from === null) return null
-  const end = before.content.findDiffEnd(after.content)!
-  // Identical prefixes/suffixes can overlap after inserting or removing repeated content.
-  const overlap = Math.max(0, from - Math.min(end.a, end.b))
-  const oldTo = end.a + overlap
-  const newTo = end.b + overlap
+  const end = before.content.findDiffEnd(after.content)
+  if (end === null) return null
+  const overlapOfRepeatedContent = Math.max(0, from - Math.min(end.a, end.b))
+  const oldTo = end.a + overlapOfRepeatedContent
+  const newTo = end.b + overlapOfRepeatedContent
   return {
     kind: 'content',
     from,
@@ -63,15 +63,29 @@ function documentChange(
   }
 }
 
+function lazyDocumentChange(
+  before: ProseMirrorNode,
+  after: ProseMirrorNode
+): () => StepDocumentChange | null {
+  let pending: { before: ProseMirrorNode; after: ProseMirrorNode } | null = { before, after }
+  let change: StepDocumentChange | null = null
+  return () => {
+    if (pending) {
+      change = documentChange(pending.before, pending.after)
+      pending = null
+    }
+    return change
+  }
+}
+
 export function captureStepDetails(transaction: Transaction): readonly RecordedStepDetails[] {
-  return transaction.steps.map((_step, index) => {
+  return transaction.docs.map((before, index) => {
     const ranges: StepChangeRange[] = []
-    transaction.mapping.maps[index]!.forEach((oldStart, oldEnd, newStart, newEnd) => {
+    transaction.mapping.maps[index]?.forEach((oldStart, oldEnd, newStart, newEnd) => {
       ranges.push({ oldStart, oldEnd, newStart, newEnd })
     })
-    let before: ProseMirrorNode | null = transaction.docs[index]!
-    let after: ProseMirrorNode | null = transaction.docs[index + 1] ?? transaction.doc
-    let change: StepDocumentChange | null | undefined
+    const after = transaction.docs[index + 1] ?? transaction.doc
+    const readChange = lazyDocumentChange(before, after)
     return {
       index,
       ranges,
@@ -79,12 +93,7 @@ export function captureStepDetails(transaction: Transaction): readonly RecordedS
       documentSizeAfter: after.content.size,
       mirror: transaction.mapping.getMirror(index) ?? null,
       get change() {
-        if (change === undefined) {
-          change = documentChange(before!, after!)
-          before = null
-          after = null
-        }
-        return change
+        return readChange()
       }
     }
   })
@@ -115,6 +124,39 @@ function resultSnapshot(result: PositionMappingResult): PositionMappingResult {
   }
 }
 
+function stepMapOf(step: RecordedStepDetails): StepMap {
+  return new StepMap(
+    step.ranges.flatMap((range) => [
+      range.oldStart,
+      range.oldEnd - range.oldStart,
+      range.newEnd - range.newStart
+    ])
+  )
+}
+
+function accumulateMappingResult(
+  current: PositionMappingResult,
+  next: PositionMappingResult
+): PositionMappingResult {
+  return {
+    pos: next.pos,
+    deleted: current.deleted || next.deleted,
+    deletedBefore: current.deletedBefore || next.deletedBefore,
+    deletedAfter: current.deletedAfter || next.deletedAfter,
+    deletedAcross: current.deletedAcross || next.deletedAcross
+  }
+}
+
+function canMapRecordedPosition(record: TransactionRecord, position: number): boolean {
+  if (record.applicationStatus !== 'applied' || !Number.isSafeInteger(position) || position < 0)
+    return false
+  const transactions = record.transactions
+  if (transactions.some((transaction) => transaction.stepDetails === undefined)) return false
+  const firstStep = transactions.find((transaction) => transaction.stepDetails?.length)
+    ?.stepDetails?.[0]
+  return !firstStep || position <= firstStep.documentSizeBefore
+}
+
 /** Maps only known applied steps; never pretends an unobserved custom dispatch was applied. */
 export function mapRecordedPosition(
   record: TransactionRecord,
@@ -124,42 +166,22 @@ export function mapRecordedPosition(
   result: PositionMappingResult
   trace: readonly PositionMappingTrace[]
 } | null {
-  if (record.applicationStatus !== 'applied' || !Number.isSafeInteger(position) || position < 0)
-    return null
-  const transactions = record.transactions
-  if (transactions.some((transaction) => transaction.stepDetails === undefined)) return null
-  const firstStep = transactions.find((transaction) => transaction.stepDetails?.length)
-    ?.stepDetails?.[0]
-  if (firstStep && position > firstStep.documentSizeBefore) return null
+  if (!canMapRecordedPosition(record, position)) return null
   const mapping = new Mapping()
   const trace: PositionMappingTrace[] = []
   let current = resultSnapshot(StepMap.empty.mapResult(position, assoc))
-  for (const transaction of transactions) {
+  for (const transaction of record.transactions) {
     const offset = mapping.maps.length
     for (const step of transaction.stepDetails ?? []) {
       const before = current.pos
-      const ranges = step.ranges.flatMap((range) => [
-        range.oldStart,
-        range.oldEnd - range.oldStart,
-        range.newEnd - range.newStart
-      ])
-      const map = new StepMap(ranges)
+      const map = stepMapOf(step)
       const mirror =
         step.mirror !== null && step.mirror < step.index ? offset + step.mirror : undefined
       mapping.appendMap(map, mirror)
-      const next = map.mapResult(before, assoc)
-      // Ordinary steps are linear in the step count. A newly completed mirror pair needs the
-      // complete prefix so ProseMirror can recover positions removed by its earlier inverse.
-      current =
-        mirror !== undefined
-          ? resultSnapshot(mapping.mapResult(position, assoc))
-          : {
-              pos: next.pos,
-              deleted: current.deleted || next.deleted,
-              deletedBefore: current.deletedBefore || next.deletedBefore,
-              deletedAfter: current.deletedAfter || next.deletedAfter,
-              deletedAcross: current.deletedAcross || next.deletedAcross
-            }
+      const completesMirrorPairNeedingFullPrefix = mirror !== undefined
+      current = completesMirrorPairNeedingFullPrefix
+        ? resultSnapshot(mapping.mapResult(position, assoc))
+        : accumulateMappingResult(current, map.mapResult(before, assoc))
       trace.push({
         transactionIndex: transaction.index,
         stepIndex: step.index,

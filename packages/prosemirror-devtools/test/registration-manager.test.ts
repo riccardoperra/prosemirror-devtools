@@ -13,7 +13,7 @@ afterEach(() => {
 describe('ProseMirror devtools registration manager', () => {
   it('deduplicates equivalent updates and reattaches when options change', () => {
     const store = createProseMirrorDevtoolsStore()
-    const view = createTestView(createTestState('before'))
+    const view = createTestView(createTestState({ text: 'before' }))
     const registration = createProseMirrorDevtoolsRegistrationManager()
 
     registration.update(view, {

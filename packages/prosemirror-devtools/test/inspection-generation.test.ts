@@ -25,8 +25,8 @@ describe('capture generation isolation', () => {
         store,
         performanceMarks: false
       })
-      const replacementView = createTestView(createTestState('B'))
-      const oldView = createTestView(createTestState('A'), {
+      const replacementView = createTestView(createTestState({ text: 'B' }))
+      const oldView = createTestView(createTestState({ text: 'A' }), {
         dispatchTransaction(transaction) {
           oldView.updateState(oldView.state.applyTransaction(transaction).state)
           oldSession.dispose()
@@ -79,7 +79,7 @@ describe('capture generation isolation', () => {
       store,
       performanceMarks: false
     })
-    const replacementView = createTestView(createTestState('B'))
+    const replacementView = createTestView(createTestState({ text: 'B' }))
     const plugin = new Plugin({
       state: {
         init: () => 0,
@@ -97,7 +97,9 @@ describe('capture generation isolation', () => {
         }
       }
     })
-    const oldView = createTestView(createTestState('A', oldSession.instrumentPlugins([plugin])))
+    const oldView = createTestView(
+      createTestState({ text: 'A', plugins: oldSession.instrumentPlugins([plugin]) })
+    )
     oldSession.attach(oldView)
     cleanups.push(
       () => oldView.destroy(),

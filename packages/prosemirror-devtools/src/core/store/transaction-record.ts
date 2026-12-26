@@ -13,6 +13,10 @@ import type {
 } from '../types'
 
 type SerializedDocuments = Pick<TransactionRecord, 'docBefore' | 'docAfter'>
+type TransactionRecordDraft = Omit<TransactionRecord, 'captureErrors' | 'inspection'> & {
+  captureErrors?: readonly string[]
+  inspection?: NonNullable<TransactionRecord['inspection']>
+}
 const recordedDocuments = new WeakMap<
   TransactionRecord,
   { before: ProseMirrorNode; after: ProseMirrorNode }
@@ -58,17 +62,25 @@ function readTransaction(transaction: Transaction, index: number): AppliedTransa
   const steps = read(() => transaction.steps.map((step) => step.toJSON()), [])
   const stepDetails = read(() => captureStepDetails(transaction), undefined)
   const meta = read(() => readMeta(transaction), {})
-  return {
+  const record: AppliedTransactionRecord = {
     index,
     appended: index > 0,
     docChanged: transaction.docChanged,
     selectionSet: transaction.selectionSet,
     storedMarksSet: transaction.storedMarksSet,
     steps,
-    ...(stepDetails ? { stepDetails } : {}),
-    meta,
-    ...(errors.length > 0 ? { captureError: errors.join('; ') } : {})
+    meta
   }
+  if (stepDetails) record.stepDetails = stepDetails
+  if (errors.length > 0) record.captureError = errors.join('; ')
+  return record
+}
+
+export function readApplicationStatus(
+  appliedTransactions: readonly Transaction[] | undefined
+): TransactionRecord['applicationStatus'] {
+  if (appliedTransactions === undefined) return 'unknown'
+  return appliedTransactions.length === 0 ? 'filtered' : 'applied'
 }
 
 export function createTransactionRecord({
@@ -117,7 +129,6 @@ export function createTransactionRecord({
   const applicationKnown = appliedTransactions !== undefined
   const applied = appliedTransactions ? Array.from(appliedTransactions) : []
   const observedTransactions = applicationKnown ? applied : [rootTransaction]
-  // Capture the small ProseMirror JSON payloads now; only full documents stay lazy.
   const transactionDetails = observedTransactions.map(readTransaction)
   const captureErrors = transactionDetails.flatMap((transaction) =>
     transaction.captureError ? [transaction.captureError] : []
@@ -153,7 +164,7 @@ export function createTransactionRecord({
     return value
   }
 
-  const record: TransactionRecord = {
+  const record: TransactionRecordDraft = {
     id,
     instanceId,
     sessionId,
@@ -163,11 +174,7 @@ export function createTransactionRecord({
     viewUpdateDuration: phases.viewUpdate,
     customDispatchDuration: phases.customDispatch,
     phaseTimings,
-    applicationStatus: applicationKnown
-      ? applied.length === 0
-        ? 'filtered'
-        : 'applied'
-      : 'unknown',
+    applicationStatus: readApplicationStatus(appliedTransactions),
     appliedTransactionCount: applicationKnown ? applied.length : null,
     appendedTransactionCount: applicationKnown ? Math.max(0, applied.length - 1) : null,
     filtered: applicationKnown ? applied.length === 0 : null,
@@ -190,10 +197,10 @@ export function createTransactionRecord({
     timings,
     markers,
     measureName,
-    error: didThrow ? describeInspectionError(error) : null,
-    ...(captureErrors.length > 0 ? { captureErrors } : {}),
-    ...(inspection ? { inspection } : {})
+    error: didThrow ? describeInspectionError(error) : null
   }
+  if (captureErrors.length > 0) record.captureErrors = captureErrors
+  if (inspection) record.inspection = inspection
   recordedDocuments.set(record, { before: beforeState.doc, after: stateAfter.doc })
   return record
 }

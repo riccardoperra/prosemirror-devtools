@@ -1,3 +1,5 @@
+import { reportInspectorFailure } from '../report-failure'
+
 export type SignalListener = () => void
 
 /**
@@ -68,12 +70,10 @@ export function createSignalScheduler(): SignalScheduler {
     if (depth > 0 || publishing) return
     publishing = true
     try {
-      // A listener may synchronously mutate another signal. Copy and clear before calling effects,
-      // then keep draining until no publication remains.
       while (pending.size > 0) {
-        const current = Array.from(pending)
+        const publicationsQueuedBeforeListenersWriteAgain = Array.from(pending)
         pending.clear()
-        for (const notify of current) notify()
+        for (const notify of publicationsQueuedBeforeListenersWriteAgain) notify()
       }
     } finally {
       publishing = false
@@ -130,9 +130,7 @@ export function createStoreSignal<T>(initialValue: T, scheduler: SignalScheduler
       try {
         listener()
       } catch (error) {
-        // Observers are independent: one integration must not prevent the remaining integrations
-        // from receiving the committed value or interrupt editor execution.
-        console.error('[prosemirror-inspector] Store subscriber failed', error)
+        reportInspectorFailure('Store subscriber failed', error)
       }
     }
   }

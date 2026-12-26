@@ -3,15 +3,13 @@ import type { EditorState, Plugin } from 'prosemirror-state'
 
 import type { PluginInspection, SchemaInspection, SerializedValue, StateInspection } from './types'
 
-// ProseMirror documents are immutable and shared by selection-only states. Keep only a weak
-// reference to each root so revisiting a selection does not rescan its entire text.
-const documentTextSizes = new WeakMap<ProseMirrorNode, number>()
+const textSizeByImmutableDocument = new WeakMap<ProseMirrorNode, number>()
 
 function readDocumentStats(doc: ProseMirrorNode): StateInspection['stats'] {
-  let textSize = documentTextSizes.get(doc)
+  let textSize = textSizeByImmutableDocument.get(doc)
   if (textSize === undefined) {
     textSize = doc.textBetween(0, doc.content.size).length
-    documentTextSizes.set(doc, textSize)
+    textSizeByImmutableDocument.set(doc, textSize)
   }
   return { nodeSize: doc.nodeSize, childCount: doc.childCount, textSize }
 }
@@ -81,9 +79,11 @@ export function inspectSchema(schema: Schema): SchemaInspection {
   }
 }
 
+/**
+ * Serializes the complete ProseMirror document JSON, which is already acyclic and JSON-safe.
+ * Nothing is truncated, so transaction time-travel and snapshots stay restorable even for deeply
+ * nested or very large documents.
+ */
 export function serializeDocument(node: ProseMirrorNode): SerializedValue {
-  // ProseMirror's document JSON is already acyclic and JSON-safe. Keep the
-  // complete value because transaction time-travel and snapshots must remain
-  // restorable even for deeply nested or very large documents.
   return node.toJSON() as SerializedValue
 }

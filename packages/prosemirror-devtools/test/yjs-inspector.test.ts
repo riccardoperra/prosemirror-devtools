@@ -18,18 +18,25 @@ import {
 import { createTransportObserver, type TransportObserver } from '../src/inspectors/transport'
 import { createYjsInspector, type YjsInspector } from '../src/inspectors/yjs'
 import { readDispatchEffects } from '../src/panel/features/dispatch/read-dispatch-effects'
+import { firstProjection } from './first-projection'
 
 const editors = new Set<Editor>()
 const documents = new Set<Y.Doc>()
 
-function createEditor(
-  document: Y.Doc,
-  id: string,
-  store: DevtoolsStore,
-  transport: TransportObserver,
-  describeOrigin?: (origin: unknown) => string,
+function createEditor({
+  document,
+  id,
+  store,
+  transport,
+  ...observation
+}: {
+  document: Y.Doc
+  id: string
+  store: DevtoolsStore
+  transport: TransportObserver
+  describeOrigin?: (origin: unknown) => string
   syncPluginKey?: typeof ySyncPluginKey
-): { editor: Editor; inspector: YjsInspector } {
+}): { editor: Editor; inspector: YjsInspector } {
   const holder: { inspector: YjsInspector | null } = { inspector: null }
   const native = Extension.create({
     name: 'inspector',
@@ -39,8 +46,7 @@ function createEditor(
       const inspector = createYjsInspector({
         document,
         transport,
-        ...(describeOrigin ? { describeOrigin } : {}),
-        ...(syncPluginKey ? { syncPluginKey } : {}),
+        ...observation,
         getUndoManager: () => yUndoPluginKey.getState(editor.state)?.undoManager
       })
       holder.inspector = inspector
@@ -84,16 +90,27 @@ describe('independent Yjs inspector', () => {
     documents.add(docB)
     const transportA = createTransportObserver()
     const transportB = createTransportObserver()
-    const describeOrigin = vi.fn(() => 'application-known origin')
-    const a = createEditor(docA, 'y-A', store, transportA, describeOrigin)
-    const b = createEditor(docB, 'y-B', store, transportB)
+    const describeOrigin = vi.fn<(origin: unknown) => string>(() => 'application-known origin')
+    const a = createEditor({
+      document: docA,
+      id: 'y-A',
+      store,
+      transport: transportA,
+      describeOrigin
+    })
+    const b = createEditor({ document: docB, id: 'y-B', store, transport: transportB })
     let message = 0
-    const forward = (
-      sender: Y.Doc,
-      receiver: Y.Doc,
-      senderTransport: TransportObserver,
+    const forward = ({
+      sender,
+      receiver,
+      senderTransport,
+      receiverTransport
+    }: {
+      sender: Y.Doc
+      receiver: Y.Doc
+      senderTransport: TransportObserver
       receiverTransport: TransportObserver
-    ) => {
+    }) => {
       const receiveOrigin = `received-${receiver.clientID}`
       const skipOrigin = `received-${sender.clientID}`
       const listener = (update: Uint8Array, origin: unknown) => {
@@ -122,8 +139,18 @@ describe('independent Yjs inspector', () => {
       sender.on('update', listener)
       return () => sender.off('update', listener)
     }
-    const disconnectA = forward(docA, docB, transportA, transportB)
-    const disconnectB = forward(docB, docA, transportB, transportA)
+    const disconnectA = forward({
+      sender: docA,
+      receiver: docB,
+      senderTransport: transportA,
+      receiverTransport: transportB
+    })
+    const disconnectB = forward({
+      sender: docB,
+      receiver: docA,
+      senderTransport: transportB,
+      receiverTransport: transportA
+    })
     transportA.observe({ kind: 'connection', state: 'connected' })
     transportB.observe({ kind: 'connection', state: 'connected' })
     try {
@@ -132,8 +159,7 @@ describe('independent Yjs inspector', () => {
       expect(b.editor.state.doc.textContent).toBe('Alpha')
       expect(yUndoPluginKey.getState(a.editor.state)?.undoManager.undoStack).toHaveLength(1)
       expect(yUndoPluginKey.getState(b.editor.state)?.undoManager.undoStack).toHaveLength(0)
-      const captured = store.getInstance('y-A')?.transactions.at(-1)?.inspection
-        ?.projections[0]?.evidence
+      const captured = firstProjection(store, 'y-A', -1)?.evidence
       expect(captured).toMatchObject({
         kind: 'available',
         value: {
@@ -152,9 +178,7 @@ describe('independent Yjs inspector', () => {
         a.editor.extensionManager.extensions.some((extension) => extension.name === 'undoRedo')
       ).toBe(false)
       expect(yUndoPluginKey.getState(a.editor.state)?.undoManager.redoStack).toHaveLength(1)
-      expect(
-        store.getInstance('y-A')?.transactions.at(-1)?.inspection?.projections[0]?.evidence
-      ).toMatchObject({
+      expect(firstProjection(store, 'y-A', -1)?.evidence).toMatchObject({
         kind: 'available',
         value: {
           sample: 'prosemirror-dispatch',
@@ -184,9 +208,7 @@ describe('independent Yjs inspector', () => {
       expect(client.query({ target, query: { kind: 'contribution', id: 'yjs' } }).kind).toBe(
         'disabled'
       )
-      expect(
-        store.getInstance('y-A')?.transactions.at(-1)?.inspection?.projections[0]?.evidence.kind
-      ).toBe('disabled')
+      expect(firstProjection(store, 'y-A', -1)?.evidence.kind).toBe('disabled')
     } finally {
       disconnectA()
       disconnectB()
@@ -204,14 +226,26 @@ describe('Yjs dispatch origin', () => {
     from.on('update', listener)
     return () => from.off('update', listener)
   }
-  const pair = (syncPluginKey?: typeof ySyncPluginKey) => {
+  const pair = (observation: { syncPluginKey?: typeof ySyncPluginKey } = {}) => {
     const store = createProseMirrorDevtoolsStore()
     const docA = new Y.Doc()
     const docB = new Y.Doc()
     documents.add(docA)
     documents.add(docB)
-    const a = createEditor(docA, 'A', store, createTransportObserver(), undefined, syncPluginKey)
-    const b = createEditor(docB, 'B', store, createTransportObserver(), undefined, syncPluginKey)
+    const a = createEditor({
+      document: docA,
+      id: 'A',
+      store,
+      transport: createTransportObserver(),
+      ...observation
+    })
+    const b = createEditor({
+      document: docB,
+      id: 'B',
+      store,
+      transport: createTransportObserver(),
+      ...observation
+    })
     const disconnect = [relay(docA, docB), relay(docB, docA)]
     const last = (id: string) => {
       const record = store.getInstance(id)?.transactions.at(-1)
@@ -223,7 +257,7 @@ describe('Yjs dispatch origin', () => {
   }
 
   it("captures the receiving editor's dispatch as remote and the typing editor's as local", () => {
-    const { a, b, last, disconnect } = pair(ySyncPluginKey)
+    const { a, b, last, disconnect } = pair({ syncPluginKey: ySyncPluginKey })
     try {
       a.editor.commands.insertContent('Alpha')
       expect(b.editor.state.doc.textContent).toBe('Alpha')

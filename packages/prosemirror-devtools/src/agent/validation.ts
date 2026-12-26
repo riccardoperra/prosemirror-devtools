@@ -79,6 +79,44 @@ function selectValue(value: SerializedValue, path: readonly (string | number)[])
   return { kind: 'found', value: current }
 }
 
+function isRecord(value: SerializedValue): value is { [key: string]: SerializedValue } {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function unavailableEvidence(
+  value: SerializedValue,
+  paths: readonly InspectionValuePath[]
+): InspectionVerdict | null {
+  for (const path of paths) {
+    const required = selectValue(value, path)
+    const evidence = required.kind === 'found' && isRecord(required.value) ? required.value : null
+    if (evidence?.kind !== 'available' || !Object.hasOwn(evidence, 'value')) {
+      return {
+        kind: 'inconclusive',
+        reason:
+          typeof evidence?.reason === 'string'
+            ? evidence.reason
+            : 'A required nested evidence projection is unavailable.',
+        missing: [`evidence:${JSON.stringify(path)}`]
+      }
+    }
+  }
+  return null
+}
+
+function satisfiesPredicate(value: SerializedValue, predicate: InspectionPredicate): boolean {
+  switch (predicate.kind) {
+    case 'exists':
+      return true
+    case 'equals':
+      return sameValue(value, predicate.expected)
+    case 'contains':
+      return typeof value === 'string' && value.includes(predicate.expected)
+    case 'at-least':
+      return typeof value === 'number' && value >= predicate.expected
+  }
+}
+
 export function evaluateProseMirrorInspection(
   result: InspectionResult,
   assertion: InspectionAssertion
@@ -93,62 +131,22 @@ export function evaluateProseMirrorInspection(
       missing: ['point']
     }
   }
-  if (
-    result.coverage.truncated ||
-    (assertion.completeness === 'capture' && !result.coverage.complete)
-  ) {
+  const { coverage } = result
+  if (coverage.truncated || (assertion.completeness === 'capture' && !coverage.complete)) {
     return {
       kind: 'inconclusive',
       reason: 'The evidence required by this assertion is incomplete.',
-      missing: result.coverage.truncated ? ['untruncated-value'] : ['complete-capture']
+      missing: coverage.truncated ? ['untruncated-value'] : ['complete-capture']
     }
   }
-  for (const path of assertion.requiredEvidence ?? []) {
-    const required = selectValue(result.value, path)
-    const value = required.kind === 'found' ? required.value : null
-    if (
-      value === null ||
-      Array.isArray(value) ||
-      typeof value !== 'object' ||
-      value.kind !== 'available' ||
-      !Object.hasOwn(value, 'value')
-    ) {
-      return {
-        kind: 'inconclusive',
-        reason:
-          value !== null &&
-          !Array.isArray(value) &&
-          typeof value === 'object' &&
-          typeof value.reason === 'string'
-            ? value.reason
-            : 'A required nested evidence projection is unavailable.',
-        missing: [`evidence:${JSON.stringify(path)}`]
-      }
-    }
-  }
+  const unavailable = unavailableEvidence(result.value, assertion.requiredEvidence ?? [])
+  if (unavailable) return unavailable
   const selected = selectValue(result.value, assertion.path)
-  const predicate = assertion.predicate
   const evidence = [result.point]
   if (selected.kind === 'missing') {
     return { kind: 'failed', reason: selected.reason, evidence }
   }
-  let passed: boolean
-  if (predicate.kind === 'exists') {
-    passed = true
-  } else {
-    switch (predicate.kind) {
-      case 'equals':
-        passed = sameValue(selected.value, predicate.expected)
-        break
-      case 'contains':
-        passed = typeof selected.value === 'string' && selected.value.includes(predicate.expected)
-        break
-      case 'at-least':
-        passed = typeof selected.value === 'number' && selected.value >= predicate.expected
-        break
-    }
-  }
-  return passed
+  return satisfiesPredicate(selected.value, assertion.predicate)
     ? { kind: 'passed', evidence }
     : { kind: 'failed', reason: 'The observed value does not satisfy the expectation.', evidence }
 }

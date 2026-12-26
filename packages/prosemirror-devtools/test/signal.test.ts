@@ -6,7 +6,7 @@ describe('store signal', () => {
   it('supports callable and explicit reads with immediate writes', () => {
     const scheduler = createSignalScheduler()
     const value = createStoreSignal(1, scheduler)
-    const listener = vi.fn()
+    const listener = vi.fn<() => void>()
     const unsubscribe = value.subscribe(listener)
 
     expect(value()).toBe(1)
@@ -28,7 +28,7 @@ describe('store signal', () => {
   it('updates values immediately and notifies once after a nested batch', () => {
     const scheduler = createSignalScheduler()
     const value = createStoreSignal(0, scheduler)
-    const listener = vi.fn()
+    const listener = vi.fn<() => void>()
     value.subscribe(listener)
 
     scheduler.batch(() => {
@@ -51,7 +51,7 @@ describe('store signal', () => {
   it('holds unbatched writes until the microtask checkpoint', async () => {
     const scheduler = createSignalScheduler()
     const value = createStoreSignal(0, scheduler)
-    const listener = vi.fn()
+    const listener = vi.fn<() => void>()
     value.subscribe(listener)
 
     for (let next = 1; next <= 3; next += 1) {
@@ -72,8 +72,8 @@ describe('store signal', () => {
     const scheduler = createSignalScheduler()
     const held = createStoreSignal(0, scheduler)
     const batched = createStoreSignal(0, scheduler)
-    const heldListener = vi.fn()
-    const batchedListener = vi.fn()
+    const heldListener = vi.fn<() => void>()
+    const batchedListener = vi.fn<() => void>()
     held.subscribe(heldListener)
     batched.subscribe(batchedListener)
 

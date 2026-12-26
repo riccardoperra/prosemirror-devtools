@@ -2,11 +2,13 @@ import type { EditorState, Transaction } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
 
 import { getDiagnosticsRecorder } from '../diagnostics'
+import { reportInspectorFailure } from '../report-failure'
 import { prosemirrorDevtoolsStore } from '../store/create-devtools-store'
 import { monotonicNow } from '../store/transaction-measurement'
 import type {
   AttachProseMirrorDevtoolsOptions,
   DevtoolsStore,
+  FinishTransactionMeasurement,
   TransactionMeasurement
 } from '../types'
 import { claimDispatchCapture } from './capture-owner'
@@ -16,14 +18,11 @@ import { createCustomDispatchObserver } from './observe-custom-dispatch'
  * Receives the exact transactions returned by the root `applyTransaction` call. `undefined`
  * represents an unknown outcome; an empty array represents a transaction that was filtered out.
  */
-type CaptureAppliedTransactions = (transactions: readonly Transaction[] | undefined) => void
+export type CaptureAppliedTransactions = (transactions: readonly Transaction[] | undefined) => void
 
-type RecordSynchronousDispatchOptions = {
-  /** Store that owns the transaction measurement and resulting record. */
+export type RecordSynchronousDispatchOptions = {
   store: DevtoolsStore
-  /** Attachment identity and optional performance settings. */
   options: AttachProseMirrorDevtoolsOptions
-  /** Root transaction handed to the dispatcher. */
   transaction: Transaction
   /** Editor state captured immediately before dispatch begins. */
   beforeState: EditorState
@@ -62,12 +61,14 @@ export function recordSynchronousDispatch({
   )
   const diagnostics = getDiagnosticsRecorder(options.diagnostics)
   const target = store.getInstance(options.id)?.inspection?.target
-  diagnostics?.recordDispatch(options.id, measurement.id, measurement.sessionId, target?.generation)
-  // Keep `undefined` distinct from `[]`: only the latter proves that ProseMirror filtered the
-  // transaction. Custom dispatchers may not expose enough information to know either way.
+  diagnostics?.recordDispatch({
+    instanceId: options.id,
+    id: measurement.id,
+    sessionId: measurement.sessionId,
+    generation: target?.generation
+  })
   let appliedTransactions: readonly Transaction[] | undefined
   let error: unknown
-  // A separate flag is required because JavaScript permits `throw undefined`.
   let didThrow = false
 
   try {
@@ -77,7 +78,6 @@ export function recordSynchronousDispatch({
   } catch (caught) {
     error = caught
     didThrow = true
-    // Instrumentation observes failures but must preserve the dispatcher's control flow.
     throw caught
   } finally {
     let stateAfter = beforeState
@@ -89,14 +89,13 @@ export function recordSynchronousDispatch({
     }
     try {
       diagnostics?.observeDocument(stateAfter.doc)
-      store.finishTransaction(measurement, {
-        stateAfter,
-        ...(appliedTransactions === undefined ? {} : { appliedTransactions }),
-        ...(didThrow ? { error } : {}),
-        ...(captureError === undefined ? {} : { captureError })
-      })
+      const result: FinishTransactionMeasurement = { stateAfter }
+      if (appliedTransactions !== undefined) result.appliedTransactions = appliedTransactions
+      if (didThrow) result.error = error
+      if (captureError !== undefined) result.captureError = captureError
+      store.finishTransaction(measurement, result)
     } catch (caught) {
-      console.error('[prosemirror-inspector] Dispatch capture failed', caught)
+      reportInspectorFailure('Dispatch capture failed', caught)
     }
   }
 }
@@ -149,8 +148,6 @@ export function createCustomDispatchRecorder(
         dispatch()
         return
       }
-      // Use one state identity throughout the measurement. This is also the state against which the
-      // observer recognizes the root applyTransaction call.
       const beforeState = getState()
       recordSynchronousDispatch({
         store,
@@ -165,8 +162,6 @@ export function createCustomDispatchRecorder(
             dispatch()
           } finally {
             const duration = monotonicNow() - startedAt
-            // Finish first so temporary method shadows are restored even if recording a phase were
-            // ever to fail. `finish` is also safe when the dispatcher itself threw.
             const observation = session.finish()
             store.recordPhase(measurement, 'customDispatch', duration, startedAt)
             for (const timing of observation.applyTimings) {
@@ -211,8 +206,6 @@ export function recordDefaultDispatch({
       try {
         applied = beforeState.applyTransaction(transaction)
       } finally {
-        // A plugin may throw from filterTransaction or appendTransaction; that work still belongs to
-        // the apply phase even though no result is available.
         store.recordPhase(measurement, 'apply', monotonicNow() - applyStartedAt, applyStartedAt)
       }
       captureAppliedTransactions(applied.transactions)
@@ -221,7 +214,6 @@ export function recordDefaultDispatch({
       try {
         view.updateState(applied.state)
       } finally {
-        // View/plugin update failures are timed and then rethrown through the common boundary.
         store.recordPhase(
           measurement,
           'viewUpdate',

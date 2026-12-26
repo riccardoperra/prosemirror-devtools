@@ -9,8 +9,8 @@ describe('createDevtoolsDataAccess', () => {
     const store = createProseMirrorDevtoolsStore()
     const { data } = createDevtoolsDataAccess(store)
     const instance = data.instance('editor')
-    const firstListener = vi.fn()
-    const secondListener = vi.fn()
+    const firstListener = vi.fn<() => void>()
+    const secondListener = vi.fn<() => void>()
 
     instance.subscribe(firstListener)
     instance.subscribe(secondListener)
@@ -30,7 +30,7 @@ describe('createDevtoolsDataAccess', () => {
     store.register({ id: 'first', view: firstView })
     store.register({ id: 'second', view: secondView })
     const { data } = createDevtoolsDataAccess(store)
-    const listener = vi.fn()
+    const listener = vi.fn<() => void>()
     const unsubscribe = data.activeInstance.subscribe(listener)
 
     expect(data.activeInstance()?.id).toBe('first')

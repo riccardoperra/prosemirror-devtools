@@ -16,6 +16,7 @@ export async function installProseMirrorWebMCPBridge(
   }
   try {
     for (const tool of createProseMirrorAgentTools(client).tools) {
+      // oxlint-disable-next-line no-await-in-loop -- Registration stops at the first rejection so later tools are never registered before the rollback.
       const cleanup = await registrar.registerTool({
         ...tool,
         annotations: { readOnlyHint: true, untrustedContentHint: true, debugging: true },

@@ -1,4 +1,4 @@
-import { createSignalScheduler, createStoreSignal } from './store/signal'
+import { createSignalScheduler, createStoreSignal, type StoreSignal } from './store/signal'
 import { monotonicNow } from './store/transaction-measurement'
 import { createNativeWebMcpRegistrar, type WebMcpTool } from './webmcp-registration'
 
@@ -80,7 +80,6 @@ function preview(value: unknown): string {
   }
 }
 
-/** Reads a top-level string field of a tool result, such as its `kind` or `reason`. */
 function resultField(value: unknown, field: string, maxLength: number): string | undefined {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   try {
@@ -101,30 +100,21 @@ function errorPreview(error: unknown): string {
   return preview(error)
 }
 
-export function createWebMcpRecorder(options: WebMcpInspectorOptions) {
-  const ownerDocument = options.document ?? globalThis.document
-  const native = createNativeWebMcpRegistrar(ownerDocument)
-  const limit = Math.max(1, Math.min(1_000, Math.floor(options.limit ?? 100))) || 100
-  const scheduler = createSignalScheduler()
-  const tools = createStoreSignal<readonly ToolMetadata[]>([], scheduler)
-  const calls = createStoreSignal<ReadonlyMap<number, WebMcpCall>>(new Map(), scheduler)
-  const chromeTools = createStoreSignal<ChromeToolExposure | null>(null, scheduler)
-  const registrations = new Map<string, Registration>()
+function createCallLog({
+  calls,
+  limit,
+  isDisposed
+}: {
+  calls: StoreSignal<ReadonlyMap<number, WebMcpCall>>
+  limit: number
+  isDisposed: () => boolean
+}) {
   let nextCallId = 0
-  let disposed = false
 
-  function publishTools(): void {
-    tools.set(
-      Array.from(registrations.values())
-        .filter((registration) => registration.registered)
-        .map((registration) => registration.tool)
-    )
-  }
-
-  function startCall(source: CallSource, name: string, input: unknown) {
-    if (disposed) return undefined
+  return function startCall(source: CallSource, name: string, input: unknown) {
+    if (isDisposed()) return undefined
     const inputPreview = preview(input)
-    if (disposed) return undefined
+    if (isDisposed()) return undefined
     const call: WebMcpCall = {
       id: ++nextCallId,
       name,
@@ -135,7 +125,8 @@ export function createWebMcpRecorder(options: WebMcpInspectorOptions) {
     }
     const next = new Map(calls())
     next.set(call.id, call)
-    if (next.size > limit) next.delete(next.keys().next().value!)
+    const [oldestCallId] = next.keys()
+    if (next.size > limit && oldestCallId !== undefined) next.delete(oldestCallId)
     calls.set(next)
     const startedAt = monotonicNow()
 
@@ -162,6 +153,28 @@ export function createWebMcpRecorder(options: WebMcpInspectorOptions) {
       fail: (error: unknown) => finish(() => ({ status: 'failed', error: errorPreview(error) }))
     }
   }
+}
+
+export function createWebMcpRecorder(options: WebMcpInspectorOptions) {
+  const ownerDocument = options.document ?? globalThis.document
+  const native = createNativeWebMcpRegistrar(ownerDocument)
+  const limit = Math.max(1, Math.min(1_000, Math.floor(options.limit ?? 100))) || 100
+  const scheduler = createSignalScheduler()
+  const tools = createStoreSignal<readonly ToolMetadata[]>([], scheduler)
+  const calls = createStoreSignal<ReadonlyMap<number, WebMcpCall>>(new Map(), scheduler)
+  const chromeTools = createStoreSignal<ChromeToolExposure | null>(null, scheduler)
+  const registrations = new Map<string, Registration>()
+  let disposed = false
+
+  function publishTools(): void {
+    tools.set(
+      Array.from(registrations.values())
+        .filter((registration) => registration.registered)
+        .map((registration) => registration.tool)
+    )
+  }
+
+  const startCall = createCallLog({ calls, limit, isDisposed: () => disposed })
 
   return {
     isSupported: native.isSupported,
@@ -169,10 +182,6 @@ export function createWebMcpRecorder(options: WebMcpInspectorOptions) {
     calls,
     chromeTools,
     clearCalls: () => calls.set(new Map()),
-    /**
-     * Records the tools a Chrome DevTools MCP bridge offers. The returned handle marks discovery
-     * by an MCP client and removes the tools when the bridge is disposed.
-     */
     exposeChromeTools(exposed: readonly WebMcpToolMetadata[]) {
       if (disposed) return { markDiscovered() {}, remove() {} }
       const exposure: { current: ChromeToolExposure } = {
@@ -241,8 +250,11 @@ export function createWebMcpRecorder(options: WebMcpInspectorOptions) {
               const call = startCall('webmcp', name, args[0])
               if (!call) return execute.apply(this, args)
               const signal = args[1]?.signal
-              if (signal?.aborted) call.cancel()
-              else signal?.addEventListener('abort', call.cancel, { once: true })
+              if (signal?.aborted) {
+                call.cancel()
+              } else {
+                signal?.addEventListener('abort', call.cancel, { once: true })
+              }
               try {
                 const output = await execute.apply(this, args)
                 call.succeed(output)

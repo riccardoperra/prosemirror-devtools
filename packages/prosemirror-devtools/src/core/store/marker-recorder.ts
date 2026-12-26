@@ -1,6 +1,21 @@
-import type { DevtoolsMarker, DevtoolsMarkerRecorder } from '../types'
+import type { DevtoolsMarker, DevtoolsMarkerOptions, DevtoolsMarkerRecorder } from '../types'
 import type { ActiveTransactionMeasurements } from './active-measurements'
 import { monotonicNow } from './transaction-measurement'
+
+function createMarker(
+  label: string,
+  options: DevtoolsMarkerOptions,
+  timing: Pick<DevtoolsMarker, 'startOffset' | 'duration'>
+): DevtoolsMarker {
+  const marker: DevtoolsMarker = {
+    label,
+    category: options.category ?? null,
+    tone: options.tone ?? 'neutral',
+    ...timing
+  }
+  if (options.data !== undefined) marker.data = options.data
+  return marker
+}
 
 export function createMarkerRecorder(
   activeMeasurements: ActiveTransactionMeasurements
@@ -9,28 +24,22 @@ export function createMarkerRecorder(
     addMarker(instanceId, label, options = {}) {
       const measurement = activeMeasurements.current(instanceId)
       if (!measurement?.captureDetailed) return false
-      measurement.markers.push({
-        label,
-        category: options.category ?? null,
-        tone: options.tone ?? 'neutral',
-        startOffset: Math.max(0, monotonicNow() - measurement.clockStartedAt),
-        duration: null,
-        ...(options.data === undefined ? {} : { data: options.data })
-      })
+      measurement.markers.push(
+        createMarker(label, options, {
+          startOffset: Math.max(0, monotonicNow() - measurement.clockStartedAt),
+          duration: null
+        })
+      )
       return true
     },
     measureMarker(instanceId, label, run, options = {}) {
       const measurement = activeMeasurements.current(instanceId)
       if (!measurement?.captureDetailed) return run()
       const startedAt = monotonicNow()
-      const marker: DevtoolsMarker = {
-        label,
-        category: options.category ?? null,
-        tone: options.tone ?? 'neutral',
+      const marker = createMarker(label, options, {
         startOffset: Math.max(0, startedAt - measurement.clockStartedAt),
-        duration: 0,
-        ...(options.data === undefined ? {} : { data: options.data })
-      }
+        duration: 0
+      })
       measurement.markers.push(marker)
       try {
         return run()

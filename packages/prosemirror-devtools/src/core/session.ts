@@ -17,7 +17,8 @@ import { prosemirrorDevtoolsStore } from './store/create-devtools-store'
 import type {
   AttachedProseMirrorDevtools,
   AttachProseMirrorDevtoolsOptions,
-  DevtoolsStore
+  DevtoolsStore,
+  InstrumentPluginsOptions
 } from './types'
 
 export interface CreateProseMirrorDevtoolsSessionOptions extends Omit<
@@ -81,26 +82,25 @@ export function createProseMirrorDevtoolsSession(
   let recorder: ProseMirrorDispatchRecorder | null = null
   let unregister: (() => void) | null = null
 
-  const attachOptions = (nextView: EditorView): AttachProseMirrorDevtoolsOptions => ({
-    id: options.id,
-    view: nextView,
-    store,
-    sessionId,
-    ...(diagnostics ? { diagnostics } : {}),
-    ...(options.label === undefined ? {} : { label: options.label }),
-    ...(options.transactionLimit === undefined
-      ? {}
-      : { transactionLimit: options.transactionLimit }),
-    ...(options.captureProfile === undefined ? {} : { captureProfile: options.captureProfile }),
-    ...(options.inspectors === undefined ? {} : { inspectors: options.inspectors }),
-    ...(options.getState === undefined ? {} : { getState: options.getState }),
-    ...(options.performanceMarks === undefined
-      ? {}
-      : { performanceMarks: options.performanceMarks }),
-    ...(options.performanceExtension === undefined
-      ? {}
-      : { performanceExtension: options.performanceExtension })
-  })
+  const attachOptions = (nextView: EditorView): AttachProseMirrorDevtoolsOptions => {
+    const next: AttachProseMirrorDevtoolsOptions = {
+      id: options.id,
+      view: nextView,
+      store,
+      sessionId
+    }
+    if (diagnostics) next.diagnostics = diagnostics
+    if (options.label !== undefined) next.label = options.label
+    if (options.transactionLimit !== undefined) next.transactionLimit = options.transactionLimit
+    if (options.captureProfile !== undefined) next.captureProfile = options.captureProfile
+    if (options.inspectors !== undefined) next.inspectors = options.inspectors
+    if (options.getState !== undefined) next.getState = options.getState
+    if (options.performanceMarks !== undefined) next.performanceMarks = options.performanceMarks
+    if (options.performanceExtension !== undefined) {
+      next.performanceExtension = options.performanceExtension
+    }
+    return next
+  }
 
   const assertActive = (): void => {
     if (!active) throw new Error('This ProseMirror devtools session has been disposed.')
@@ -124,14 +124,15 @@ export function createProseMirrorDevtoolsSession(
     },
     instrumentPlugins(plugins) {
       assertActive()
-      return instrumentProseMirrorPlugins(plugins, {
+      const instrumentOptions: InstrumentPluginsOptions = {
         instanceId: options.id,
         store,
         sessionId,
-        isActive: isSessionActive,
-        ...(diagnostics ? { diagnostics } : {}),
-        ...(options.getPluginLabel ? { getPluginLabel: options.getPluginLabel } : {})
-      })
+        isActive: isSessionActive
+      }
+      if (diagnostics) instrumentOptions.diagnostics = diagnostics
+      if (options.getPluginLabel) instrumentOptions.getPluginLabel = options.getPluginLabel
+      return instrumentProseMirrorPlugins(plugins, instrumentOptions)
     },
     attach(nextView) {
       claimView(nextView)

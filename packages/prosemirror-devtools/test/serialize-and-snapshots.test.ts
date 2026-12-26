@@ -46,7 +46,7 @@ afterEach(() => {
 
 describe('state inspection', () => {
   it('reads document statistics lazily and reuses text counts across selection changes', () => {
-    const state = createTestState('content')
+    const state = createTestState({ text: 'content' })
     const textBetween = vi.spyOn(state.doc, 'textBetween')
     const inspection = inspectState(state)
     expect(textBetween).not.toHaveBeenCalled()
@@ -70,7 +70,7 @@ describe('state inspection', () => {
 describe('snapshots', () => {
   it('persists, loads, and restores a document and selection', () => {
     const storage = new MemoryStorage()
-    const view = createTestView(createTestState('saved'))
+    const view = createTestView(createTestState({ text: 'saved' }))
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 3)))
     const snapshot = createSnapshot('editor', view, 'Checkpoint')
 
@@ -93,8 +93,8 @@ describe('snapshots', () => {
   })
 
   it('restores a valid document even when the saved selection is stale', () => {
-    const source = createTestView(createTestState('source'))
-    const target = createTestView(createTestState('target'))
+    const source = createTestView(createTestState({ text: 'source' }))
+    const target = createTestView(createTestState({ text: 'target' }))
     const snapshot = createSnapshot('source', source, 'Source')
 
     restoreDocument(target, snapshot.doc, {
@@ -118,7 +118,7 @@ describe('snapshots', () => {
 
   it('filters malformed legacy entries and migrates valid snapshots to the versioned key', () => {
     const storage = new MemoryStorage()
-    const view = createTestView(createTestState('valid'))
+    const view = createTestView(createTestState({ text: 'valid' }))
     const valid = createSnapshot('editor', view, 'Valid checkpoint')
     const malformed = [
       null,

@@ -55,11 +55,11 @@ describe('snapshot document contract', () => {
   })
 
   it('rejects structurally invalid documents and a non-document root before dispatch', () => {
-    const view = createTestView(createTestState('unchanged'))
+    const view = createTestView(createTestState({ text: 'unchanged' }))
     try {
       expect(() =>
         restoreDocument(view, { type: 'doc', content: [{ type: 'text', text: 'bad' }] })
-      ).toThrow()
+      ).toThrow(/Invalid content for node doc/)
       expect(() => restoreDocument(view, { type: 'paragraph' })).toThrow('Expected a doc document')
       expect(view.state.doc.textContent).toBe('unchanged')
     } finally {

@@ -1,49 +1,54 @@
 import { defaultInspectionLimits, resolveInspectionLimits } from '../inspection/serialization'
 import type { CaptureProfile, CaptureBudgets, CaptureGap } from '../inspection/types'
 
-const defaultBudgets: CaptureBudgets = {
-  transactions: null,
-  events: 200,
-  decorations: 200,
-  nodeViews: 200,
+const defaultRetentionLimit = 200
+const maximumRetentionLimit = 10_000
+const defaultBoundedBudgets: CaptureBudgets = {
+  transactions: 200,
+  events: defaultRetentionLimit,
+  decorations: defaultRetentionLimit,
+  nodeViews: defaultRetentionLimit,
   projections: defaultInspectionLimits,
-  gaps: 200
+  gaps: defaultRetentionLimit
 }
 
 export function createBoundedCaptureProfile(budgets: Partial<CaptureBudgets> = {}): CaptureProfile {
   return resolveCaptureProfile({
-    kind: 'bounded',
-    budgets: { ...defaultBudgets, transactions: 200, ...budgets }
+    profile: { kind: 'bounded', budgets: { ...defaultBoundedBudgets, ...budgets } }
   })
 }
 
-export function resolveCaptureProfile(
-  profile?: 'bounded' | CaptureProfile,
-  transactionLimit?: number | null
-): CaptureProfile {
+export function resolveRetentionLimit(value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return defaultRetentionLimit
+  return Math.max(1, Math.min(maximumRetentionLimit, Math.floor(value)))
+}
+
+function resolveTransactionBudget(transactions: number | null): number | null {
+  return transactions === null || !Number.isFinite(transactions)
+    ? null
+    : Math.max(1, Math.floor(transactions))
+}
+
+export function resolveCaptureProfile({
+  profile,
+  transactionLimit
+}: {
+  profile?: 'bounded' | CaptureProfile | undefined
+  transactionLimit?: number | null | undefined
+}): CaptureProfile {
   const supplied = profile === 'bounded' ? createBoundedCaptureProfile() : profile
-  const bounded = (value: number, fallback: number): number =>
-    Number.isFinite(value) ? Math.max(1, Math.min(10_000, Math.floor(value))) : fallback
+  const budgets = supplied?.budgets
   const transactions =
-    transactionLimit === undefined ? (supplied?.budgets.transactions ?? null) : transactionLimit
+    transactionLimit === undefined ? (budgets?.transactions ?? null) : transactionLimit
   return {
     kind: supplied?.kind ?? (transactions === null ? 'unbounded' : 'bounded'),
     budgets: {
-      transactions:
-        transactions === null || !Number.isFinite(transactions)
-          ? null
-          : Math.max(1, Math.floor(transactions)),
-      events: bounded(supplied?.budgets.events ?? defaultBudgets.events, defaultBudgets.events),
-      decorations: bounded(
-        supplied?.budgets.decorations ?? defaultBudgets.decorations,
-        defaultBudgets.decorations
-      ),
-      nodeViews: bounded(
-        supplied?.budgets.nodeViews ?? defaultBudgets.nodeViews,
-        defaultBudgets.nodeViews
-      ),
-      projections: resolveInspectionLimits(supplied?.budgets.projections),
-      gaps: bounded(supplied?.budgets.gaps ?? defaultBudgets.gaps, defaultBudgets.gaps)
+      transactions: resolveTransactionBudget(transactions),
+      events: resolveRetentionLimit(budgets?.events),
+      decorations: resolveRetentionLimit(budgets?.decorations),
+      nodeViews: resolveRetentionLimit(budgets?.nodeViews),
+      projections: resolveInspectionLimits(budgets?.projections),
+      gaps: resolveRetentionLimit(budgets?.gaps)
     }
   }
 }

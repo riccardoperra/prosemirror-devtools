@@ -10,13 +10,14 @@ import {
 } from '../src/core'
 import { captureStepDetails } from '../src/core/transaction-changes'
 import { createTestState, createTestView } from './helpers'
+import { required } from './required'
 
 afterEach(() => {
   document.body.replaceChildren()
   vi.restoreAllMocks()
 })
 
-function fixture(state = createTestState('abcdef')) {
+function fixture(state = createTestState({ text: 'abcdef' })) {
   const store = createProseMirrorDevtoolsStore()
   const view = createTestView(state)
   const attachment = attachProseMirrorDevtools({
@@ -27,7 +28,7 @@ function fixture(state = createTestState('abcdef')) {
   })
   return {
     view,
-    record: () => store.getInstance('editor')!.transactions.at(-1)!,
+    record: () => required(store.getInstance('editor')?.transactions.at(-1)),
     dispose() {
       attachment.detach()
       view.destroy()
@@ -69,10 +70,10 @@ describe('recorded step changes', () => {
           : null
       }
     })
-    const editor = fixture(createTestState('abc', [append]))
+    const editor = fixture(createTestState({ text: 'abc', plugins: [append] }))
     try {
       editor.view.dispatch(editor.view.state.tr.insertText('x', 1).setMeta('root', true))
-      const mapped = mapRecordedPosition(editor.record(), 2)!
+      const mapped = required(mapRecordedPosition(editor.record(), 2))
       expect(mapped.result.pos).toBe(4)
       expect(
         mapped.trace.map((entry) => [
@@ -94,15 +95,15 @@ describe('recorded step changes', () => {
     const editor = fixture()
     try {
       const transaction = editor.view.state.tr.delete(2, 4)
-      transaction.step(transaction.steps[0]!.invert(transaction.docs[0]!))
+      transaction.step(required(transaction.steps[0]).invert(required(transaction.docs[0])))
       const expectedMapping = new Mapping()
-      expectedMapping.appendMap(transaction.mapping.maps[0]!)
-      expectedMapping.appendMap(transaction.mapping.maps[1]!, 0)
+      expectedMapping.appendMap(required(transaction.mapping.maps[0]))
+      expectedMapping.appendMap(required(transaction.mapping.maps[1]), 0)
       vi.spyOn(transaction.mapping, 'getMirror').mockImplementation((index) =>
         index === 0 ? 1 : 0
       )
       editor.view.dispatch(transaction)
-      const result = mapRecordedPosition(editor.record(), 3)!
+      const result = required(mapRecordedPosition(editor.record(), 3))
       expect(result.trace[0]?.result.deleted).toBe(true)
       expect(result.result.pos).toBe(expectedMapping.mapResult(3).pos)
       expect(result.result.deleted).toBe(false)
@@ -153,11 +154,11 @@ describe('recorded step changes', () => {
   })
 
   it('handles overlapping identical prefixes and suffixes in insertions', () => {
-    const state = createTestState('aaa')
-    const detail = captureStepDetails(state.tr.insertText('a', 2))[0]!
+    const state = createTestState({ text: 'aaa' })
+    const detail = required(captureStepDetails(state.tr.insertText('a', 2))[0])
     expect(detail.change).toMatchObject({
-      oldTo: detail.change!.from,
-      newTo: detail.change!.from + 1
+      oldTo: required(detail.change).from,
+      newTo: required(detail.change).from + 1
     })
   })
 
@@ -166,7 +167,7 @@ describe('recorded step changes', () => {
       nodes: { doc: { content: 'text*', attrs: { revision: { default: 0 } } }, text: {} }
     })
     const state = EditorState.create({ schema, doc: schema.node('doc', null, schema.text('abc')) })
-    const detail = captureStepDetails(state.tr.setDocAttribute('revision', 1))[0]!
+    const detail = required(captureStepDetails(state.tr.setDocAttribute('revision', 1))[0])
     expect(detail.ranges).toEqual([])
     expect(detail.change).toMatchObject({
       kind: 'document',
@@ -176,7 +177,9 @@ describe('recorded step changes', () => {
   })
 
   it('does not map filtered or unknown custom dispatch outcomes', () => {
-    const editor = fixture(createTestState('abc', [new Plugin({ filterTransaction: () => false })]))
+    const editor = fixture(
+      createTestState({ text: 'abc', plugins: [new Plugin({ filterTransaction: () => false })] })
+    )
     try {
       editor.view.dispatch(editor.view.state.tr.insertText('x', 1))
       expect(mapRecordedPosition(editor.record(), 1)).toBeNull()
