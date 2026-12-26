@@ -7,10 +7,9 @@ import { createServer as createTcpServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { chromium } from '@playwright/test'
+import { chromium, expect } from '@playwright/test'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const fixture = resolve(root, 'examples/standalone')
@@ -75,28 +74,21 @@ async function availableLoopbackPort() {
 async function waitForDebugEndpoint(port) {
   const versionUrl = new URL(`http://127.0.0.1:${port}/json/version`)
   const signal = AbortSignal.timeout(5_000)
-  let lastError
-  while (!signal.aborted) {
-    try {
-      const response = await fetch(versionUrl, { signal, redirect: 'error' })
-      assert(response.ok, `Chrome CDP returned HTTP ${response.status}.`)
-      const { webSocketDebuggerUrl } = await response.json()
-      const endpoint = new URL(webSocketDebuggerUrl)
-      assert(
-        endpoint.protocol === 'ws:' &&
-          endpoint.host === versionUrl.host &&
-          endpoint.pathname.startsWith('/devtools/browser/'),
-        'Chrome did not return a loopback browser CDP endpoint.'
-      )
-      return endpoint.href
-    } catch (error) {
-      lastError = error
-      await delay(50)
-    }
-  }
-  throw new Error(`Chrome CDP endpoint did not become ready at ${versionUrl}.`, {
-    cause: lastError
-  })
+  let endpointURL
+  await expect(async () => {
+    const response = await fetch(versionUrl, { signal, redirect: 'error' })
+    assert(response.ok, `Chrome CDP returned HTTP ${response.status}.`)
+    const { webSocketDebuggerUrl } = await response.json()
+    const endpoint = new URL(webSocketDebuggerUrl)
+    assert(
+      endpoint.protocol === 'ws:' &&
+        endpoint.host === versionUrl.host &&
+        endpoint.pathname.startsWith('/devtools/browser/'),
+      'Chrome did not return a loopback browser CDP endpoint.'
+    )
+    endpointURL = endpoint.href
+  }).toPass({ timeout: 5000, intervals: [50, 100, 250] })
+  return endpointURL
 }
 
 let server
@@ -151,8 +143,11 @@ try {
     if (!request) return
     pending.delete(response.id)
     clearTimeout(request.timeout)
-    if (response.error) request.reject(new Error(JSON.stringify(response.error)))
-    else request.resolve(response.result)
+    if (response.error) {
+      request.reject(new Error(JSON.stringify(response.error)))
+    } else {
+      request.resolve(response.result)
+    }
   })
   const call = (method, params) =>
     new Promise((resolveRequest, reject) => {
@@ -242,8 +237,8 @@ try {
   assert(Buffer.byteLength(report) <= 100_000, 'MCP proof must remain bounded.')
   await mkdir(resolve(root, 'test-results'), { recursive: true })
   await writeFile(reportPath, report + '\n')
-  console.log(
-    `Chrome MCP ${initialized.serverInfo.version}: five Inspector tools discovered; coherent document, selection and verdict passed.`
+  process.stdout.write(
+    `Chrome MCP ${initialized.serverInfo.version}: five Inspector tools discovered. Document, selection and verdict passed.\n`
   )
 } finally {
   try {

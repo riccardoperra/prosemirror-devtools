@@ -8,7 +8,9 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-The configuration starts development and production servers for standalone ProseMirror, Tiptap, controlled React ProseMirror, and collaboration. Local runs reuse servers on ports 4180 to 4183 and 4280 to 4283. Stop older servers before testing a changed package export map. CI starts fresh servers.
+The [Playwright configuration](../playwright.config.ts) starts fresh development and production servers for TanStack, standalone ProseMirror, Tiptap, controlled React ProseMirror, collaboration and the invoice editor. Leave ports 4174, 4274, 4180–4184 and 4280–4284 free.
+
+Run `pnpm exec playwright test e2e/panel-navigation.spec.ts` to check the inspector header. See [visual verification](../DESIGN.md#verification) for the cross-browser suite.
 
 To test an installed Chrome executable, set `PLAYWRIGHT_EXECUTABLE_PATH` to its absolute path. The default uses Playwright's installed Chromium.
 

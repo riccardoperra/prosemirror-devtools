@@ -258,7 +258,8 @@ for (const fixture of [
       }
       await page.getByRole('button', { name: 'Focus editor', exact: true }).click()
       const editor = page.getByRole('textbox', { name: fixture.editor, exact: true })
-      await editor.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End')
+      await expect(editor).toBeFocused()
+      await editor.getByRole('listitem').click()
       await expect
         .poll(async () => {
           const selected = available(

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import { available, callTool, editorTarget } from './inspection-tools'
+import { visibleBounds } from './visible-bounds'
 
 async function transactionCount(page: Parameters<typeof editorTarget>[0], target: unknown) {
   const result = available(
@@ -65,8 +66,8 @@ test('invoice totals follow edits, paid locks the editor, and the inspector show
   // App styles once leaked into the inspector and clipped each row to its first line.
   const rowTime = latestDispatch.locator('time')
   await expect(rowTime).toBeVisible()
-  const [row, time] = await Promise.all([latestDispatch.boundingBox(), rowTime.boundingBox()])
-  expect(time!.y + time!.height).toBeLessThanOrEqual(row!.y + row!.height)
+  const [row, time] = await Promise.all([visibleBounds(latestDispatch), visibleBounds(rowTime)])
+  expect(time.y + time.height).toBeLessThanOrEqual(row.y + row.height)
 
   const quote = 'Travel expenses are billed at cost.'
   await page.getByRole('tab', { name: 'Invoice', exact: true }).click()
@@ -96,8 +97,8 @@ test('an outline entry selects its heading and scrolls it under the top bar', as
 
   const heading = page.locator('.invoice-document h3', { hasText: 'Notes' })
   await expect(heading).toHaveClass(/is-spotlit/)
-  await expect.poll(async () => (await heading.boundingBox())?.y).toBeGreaterThanOrEqual(52)
-  await expect.poll(async () => (await heading.boundingBox())?.y).toBeLessThan(200)
+  await expect.poll(async () => (await visibleBounds(heading))?.y).toBeGreaterThanOrEqual(52)
+  await expect.poll(async () => (await visibleBounds(heading))?.y).toBeLessThan(200)
   const selection = available(
     await callTool(page, 'prosemirror_inspect', { target, query: { kind: 'selection' } })
   ).value as { from: number }
@@ -124,6 +125,30 @@ test('the agent scenario shows its tool calls in the WebMCP tab', async ({ page 
   await expect(page.getByRole('button', { name: /Call history \(3\)/ })).toBeVisible()
   await expect(page.getByText('prosemirror_check', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('passed', { exact: true }).first()).toBeVisible()
+})
+
+test('a collaborative invoice starts with a caret in the first editable paragraph', async ({
+  page
+}) => {
+  const invalidSelections: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('TextSelection endpoint')) invalidSelections.push(message.text())
+  })
+  await page.goto(invoiceUrl)
+  await expect(page.locator('.line-item')).toHaveCount(65)
+  const target = await editorTarget(page)
+  const selection = available(
+    await callTool(page, 'prosemirror_inspect', { target, query: { kind: 'selection' } })
+  )
+  expect(selection.value).toMatchObject({ anchor: 5, head: 5 })
+  const start = available(
+    await callTool(page, 'prosemirror_inspect', {
+      target,
+      query: { kind: 'document', from: 5, to: 14 }
+    })
+  )
+  expect(JSON.stringify(start.value)).toContain('Northwind')
+  expect(invalidSelections).toEqual([])
 })
 
 test('two tabs in the default room share typing and the paid status', async ({ context }) => {
@@ -167,8 +192,9 @@ test('presence lists both tabs, jumps to the remote caret, and drops a closed ta
   await Promise.all(pages.map((page) => page.goto(invoiceUrl)))
   for (const page of pages) await expect(page.locator('.line-item')).toHaveCount(65)
   await expect.poll(() => pages.map(userOf).sort()).toEqual(['Ada', 'Grace'])
-  const ada = pages.find((page) => userOf(page) === 'Ada')!
-  const grace = pages.find((page) => userOf(page) === 'Grace')!
+  const ada = pages.find((page) => userOf(page) === 'Ada')
+  const grace = pages.find((page) => userOf(page) === 'Grace')
+  if (!ada || !grace) throw new Error('Expected an invoice page for both Ada and Grace')
 
   for (const [page, self, other] of [
     [ada, 'Ada', 'Grace'],

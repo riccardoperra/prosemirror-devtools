@@ -52,7 +52,13 @@ async function setHostileCss(page: Page, enabled: boolean): Promise<void> {
   )
 }
 
-function measureElements(panel: Locator): Promise<string[]> {
+async function measureElements(panel: Locator): Promise<string[]> {
+  await panel.evaluate(async (root) => {
+    const transitions = root
+      .getAnimations({ subtree: true })
+      .filter((animation) => animation instanceof CSSTransition)
+    await Promise.allSettled(transitions.map((animation) => animation.finished))
+  })
   return panel.evaluate((root) =>
     Array.from(
       root.querySelectorAll('button, select, input, textarea, table, th, td, ul, li, p, h2, h3'),

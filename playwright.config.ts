@@ -29,12 +29,12 @@ export default defineConfig({
     {
       command: `pnpm --filter @prosemirror-devtools/${fixture.name}-demo exec vite --host 127.0.0.1 --port ${fixture.developmentPort} --strictPort`,
       url: `http://127.0.0.1:${fixture.developmentPort}`,
-      reuseExistingServer: !process.env.CI
+      reuseExistingServer: false
     },
     {
       command: `pnpm --filter @prosemirror-devtools/${fixture.name}-demo exec vite preview --host 127.0.0.1 --port ${fixture.productionPort} --strictPort`,
       url: `http://127.0.0.1:${fixture.productionPort}`,
-      reuseExistingServer: !process.env.CI
+      reuseExistingServer: false
     }
   ])
 })

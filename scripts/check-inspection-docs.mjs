@@ -3,6 +3,7 @@ import { readFile, writeFile, access, mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import preset from '@riccardoperra/oxfmt-config'
 import { format } from 'oxfmt'
 
 import { createProseMirrorAgentTools } from '../packages/prosemirror-devtools/dist/agent.js'
@@ -38,20 +39,22 @@ const source = [
   'A list shortened by an item limit sets `coverage.truncated`. Unavailable, disabled, expired, and unobserved evidence remain distinct.',
   ''
 ].join('\n')
-const formatted = await format(reference, source, { printWidth: 100 })
+const formatted = await format(reference, source, preset)
 assert.deepEqual(formatted.errors, [])
 const text = formatted.code
 assert.equal(
   new Set(inspectionQueryCatalog.map((entry) => entry.kind)).size,
   inspectionQueryCatalog.length
 )
-if (process.argv.includes('--write')) await writeFile(reference, text)
-else
+if (process.argv.includes('--write')) {
+  await writeFile(reference, text)
+} else {
   assert.equal(
     await readFile(reference, 'utf8'),
     text,
     'The inspection query reference is stale. Run pnpm docs:generate.'
   )
+}
 const connection = await format(
   'connection.md',
   [
@@ -94,7 +97,7 @@ const connection = await format(
     'The standalone fixture also exposes a diagnostic recording download. Treat it as captured evidence, not proof of a new browser action. No hidden transaction or document mutation is part of discovery.',
     ''
   ].join('\n'),
-  { printWidth: 100 }
+  preset
 )
 assert.deepEqual(connection.errors, [])
 const connectionFiles = [resolve(root, 'docs/inspection-connection.md')]
@@ -122,7 +125,7 @@ for (const name of ['integrate', 'debug', 'validate']) {
   const folder = resolve(root, `packages/prosemirror-devtools/skills/prosemirror-inspector-${name}`)
   const skill = await readFile(resolve(folder, 'SKILL.md'), 'utf8')
   assert.match(skill, new RegExp(`name: prosemirror-inspector-${name}\\n`))
-  assert.match(skill, /inspection-protocol: "1"/)
+  assert.match(skill, /^  inspection-protocol: (['"])1\1$/m)
   for (const match of skill.matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
     if (!match[1].includes(':')) await access(resolve(folder, match[1]))
   }
