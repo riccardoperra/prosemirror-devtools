@@ -204,6 +204,30 @@ native environment:
 browser and regenerates the images in `site/screenshots/`. To add an example to the site, add a
 row to `scripts/examples.mjs`.
 
+## Working on the inspector
+
+Use Node 26 and pnpm 12.18.0. From the repository root, run the workspace checks and browser journeys.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm verify
+pnpm exec playwright install chromium
+pnpm verify:browser
+```
+
+The [package](./packages/prosemirror-devtools) owns capture, inspection, framework adapters and the shared panel. The [examples](./examples) exercise the built package. The [design guide](./DESIGN.md) describes the CodeUI layout and embedding contract.
+
+| Command                                   | What it checks                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm verify`                             | Lint, formatting, preset behavior, builds, tests, TypeScript, generated docs and package exports |
+| `pnpm verify:browser`                     | Browser hosts, Chrome MCP and standalone inspector journeys                                      |
+| `pnpm verify:inspector document timeline` | Selected journeys with screenshots, ARIA snapshots and traces under `artifacts/inspector/`       |
+| `pnpm --silent lint:json`                 | Machine-readable Oxlint results for code and tests                                               |
+| `pnpm --silent lint:styles:json`          | Machine-readable ESLint results for styles and Angular templates                                 |
+| `pnpm format`                             | Apply the workspace Oxfmt preset                                                                 |
+
+Run `pnpm build:package` after package edits before driving the examples in isolation. See the [verification skill](./.agents/skills/verify-prosemirror-inspector/SKILL.md) for the feature map, evidence and cleanup. The [shared presets](./tooling/config/README.md) are pinned to an upstream revision and installed from the lockfile.
+
 ## License
 
 [MIT](./LICENSE) © 2026 [Riccardo Perra](https://github.com/riccardoperra).

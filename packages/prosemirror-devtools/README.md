@@ -229,10 +229,13 @@ adapter to stay active in a production build. `prosemirror-inspector/standalone/
 | Plugins     | Rendering         | Opt-in ranges/specs, position overlays, and NodeView lifecycle counters                            |
 | Context     | Context           | Capture status, installed inspectors, and a copyable diagnostic context                            |
 
-The top row of tabs lists the sections. A section with more than one panel shows its panels in a
-second row, and selecting the section again reopens the panel you last used in it. Navigation
-stays panel-based: `defaultPanel`, `activePanel` and `onActivePanelChange` take and report panel
-IDs such as `schema` or `history`, and the matching section opens on its own.
+The header lists the sections and the views for the current section. Select **Document** to
+choose State, Selection or Schema. Returning to a section reopens the last view you used there.
+On narrow panels, the editor controls move above the tabs and the section names become icons.
+Use the arrow keys to move between tabs and Home or End to jump to either end of the list.
+
+`defaultPanel`, `activePanel` and `onActivePanelChange` take and report panel IDs such as `schema`
+or `history`. The matching section opens automatically.
 
 Each panel host keeps its editor and inspection selection. Transactions and Performance share the
 selected dispatch. **Follow live** returns to the current state. Historical document and provider
@@ -300,7 +303,7 @@ integration creates the controller and disposes it when the editor is destroyed.
 pass yourself stays yours to dispose.
 
 The [Tiptap example](https://github.com/riccardoperra/prosemirror-devtools/tree/main/examples/tiptap/src/tiptap-devtools.ts)
-imports the same file, so the browser tests cover it.
+contains the complete extension used by the browser tests.
 
 `createTiptapDevtoolsHooks` returns `onBeforeCreate`, `onCreate`, `dispatchTransaction`, and
 `onDestroy`. They call `setupTiptapDevtools`, `attachTiptapDevtools`, `dispatchTiptapTransaction`,
@@ -534,10 +537,18 @@ and result previews. The inspector records calls while other tabs are open. On t
 The native panel accepts `theme="system"`, `"light"`, or `"dark"`. A panel hosted by TanStack
 Devtools inherits the shell theme and avoids duplicate appearance controls.
 
+The panel bundles CodeUI styles and scopes them to each inspector. You can mount two inspectors
+with different themes on the same page. The editor keeps its own theme.
+
+Drag the gap between the list and the details to resize them. Focus the separator and press the
+left or right arrow key to move it in 24px steps. Home and End select the minimum and maximum
+widths. The sidebar starts at 360px. The Performance comparison starts with two equal panes.
+When the inspector is 768px wide or narrower, the panes stack automatically.
+
 The panel loads scoped styles automatically. Stable `--prosemirror-devtools-*` CSS custom
 properties let applications and extension panels adjust colors, typography, shadows, and radius
 without depending on generated class names. Typed variable names are exported from
-`prosemirror-inspector/styles`; the compiled stylesheet is available as
+`prosemirror-inspector/styles`. The compiled stylesheet is available as
 `prosemirror-inspector/styles.css` for custom hosts.
 
 The panel does not use a shadow root, so it rolls back global element rules from the host page,
