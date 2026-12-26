@@ -1,7 +1,7 @@
-import { Show, type JSX } from "solid-js";
+import { Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../styles";
-import type { DispatchHeadline, StepSummary } from "./summarize-dispatch";
+import { panelStyles } from '../../styles'
+import type { DispatchHeadline, StepSummary } from './summarize-dispatch'
 
 /** A step in words. Inline, so a row can truncate it with an ellipsis. */
 export function StepLine(props: { step: StepSummary }): JSX.Element {
@@ -11,7 +11,7 @@ export function StepLine(props: { step: StepSummary }): JSX.Element {
       <Show when={props.step.subject}>
         {(subject) => (
           <>
-            {" "}
+            {' '}
             <span class={panelStyles.pmStepSubject}>{subject()}</span>
           </>
         )}
@@ -19,13 +19,13 @@ export function StepLine(props: { step: StepSummary }): JSX.Element {
       <Show when={props.step.at}>
         {(at) => (
           <>
-            {" "}
+            {' '}
             <span class={panelStyles.pmStepAt}>{at()}</span>
           </>
         )}
       </Show>
     </span>
-  );
+  )
 }
 
 export function DispatchHeadlineText(props: { headline: DispatchHeadline }): JSX.Element {
@@ -42,9 +42,9 @@ export function DispatchHeadlineText(props: { headline: DispatchHeadline }): JSX
         {(step) => <StepLine step={step()} />}
       </Show>
       <Show when={props.headline.more > 0}>
-        {" "}
+        {' '}
         <span class={panelStyles.pmStepAt}>+{props.headline.more} more</span>
       </Show>
     </>
-  );
+  )
 }

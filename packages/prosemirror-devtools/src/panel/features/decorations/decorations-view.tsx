@@ -1,26 +1,26 @@
-import { readInstanceState } from "../../store/instance-state";
-import type { Node as ProseMirrorNode } from "prosemirror-model";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import type { Node as ProseMirrorNode } from 'prosemirror-model'
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js'
 
 import type {
   DevtoolsDecorationSource,
-  DevtoolsDiagnosticsSnapshot,
-} from "../../../core/diagnostics";
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { formatMs, formatTime } from "../../formatters";
-import { JsonTree } from "../../json-tree";
-import { cx, panelStyles } from "../../styles";
-import { ViewSwitch } from "../../ui/view-switch";
-import { Badge } from "../../ui/badge";
-import { ResizableSplit } from "../../ui/resizable-split";
-import { collectDecorationRows } from "./decoration-list";
-import { mountDecorationOverlay } from "./decoration-overlay";
-import { EmptyState } from "../../ui/empty-state";
+  DevtoolsDiagnosticsSnapshot
+} from '../../../core/diagnostics'
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { formatMs, formatTime } from '../../formatters'
+import { JsonTree } from '../../json-tree'
+import { readInstanceState } from '../../store/instance-state'
+import { cx, panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { EmptyState } from '../../ui/empty-state'
+import { ResizableSplit } from '../../ui/resizable-split'
+import { ViewSwitch } from '../../ui/view-switch'
+import { collectDecorationRows } from './decoration-list'
+import { mountDecorationOverlay } from './decoration-overlay'
 
-const PAGE_SIZE = 100;
+const PAGE_SIZE = 100
 
 function sameItems<T>(left: readonly T[], right: readonly T[]): boolean {
-  return left.length === right.length && left.every((item, index) => item === right[index]);
+  return left.length === right.length && left.every((item, index) => item === right[index])
 }
 const SETUP = `import { createProseMirrorDevtoolsSession } from "prosemirror-inspector/core";
 
@@ -34,7 +34,7 @@ const state = EditorState.create({
 });
 const view = new EditorView(element, { state });
 session.attach(view);
-// On teardown: session.dispose(); view.destroy();`;
+// On teardown: session.dispose(); view.destroy();`
 
 function DiagnosticsSetup(): JSX.Element {
   return (
@@ -55,115 +55,114 @@ function DiagnosticsSetup(): JSX.Element {
         editor content.
       </p>
     </div>
-  );
+  )
 }
 
 export function DecorationsView(props: { instance: RegisteredProseMirrorInstance }): JSX.Element {
-  const diagnostics = createMemo(() => props.instance.diagnostics);
-  const [snapshot, setSnapshot] = createSignal<DevtoolsDiagnosticsSnapshot>();
-  const [mode, setMode] = createSignal<"decorations" | "nodeViews">("decorations");
-  const [plugin, setPlugin] = createSignal("");
-  const [kind, setKind] = createSignal("all");
-  const [visibleCount, setVisibleCount] = createSignal(PAGE_SIZE);
-  const [rangeId, setRangeId] = createSignal<string>();
-  const [nodeViewId, setNodeViewId] = createSignal<number>();
-  const [overlay, setOverlay] = createSignal(false);
-  const [overlayError, setOverlayError] = createSignal<string>();
-  let overlayDocument: ProseMirrorNode | undefined;
+  const diagnostics = createMemo(() => props.instance.diagnostics)
+  const [snapshot, setSnapshot] = createSignal<DevtoolsDiagnosticsSnapshot>()
+  const [mode, setMode] = createSignal<'decorations' | 'nodeViews'>('decorations')
+  const [plugin, setPlugin] = createSignal('')
+  const [kind, setKind] = createSignal('all')
+  const [visibleCount, setVisibleCount] = createSignal(PAGE_SIZE)
+  const [rangeId, setRangeId] = createSignal<string>()
+  const [nodeViewId, setNodeViewId] = createSignal<number>()
+  const [overlay, setOverlay] = createSignal(false)
+  const [overlayError, setOverlayError] = createSignal<string>()
+  let overlayDocument: ProseMirrorNode | undefined
 
   createEffect(() => {
-    const controller = diagnostics();
+    const controller = diagnostics()
     if (!controller) {
-      setSnapshot(undefined);
-      return;
+      setSnapshot(undefined)
+      return
     }
     const update = (): void => {
-      setSnapshot(controller.getSnapshot());
-    };
-    const unsubscribe = controller.subscribe(update);
-    update();
-    onCleanup(unsubscribe);
-  });
+      setSnapshot(controller.getSnapshot())
+    }
+    const unsubscribe = controller.subscribe(update)
+    update()
+    onCleanup(unsubscribe)
+  })
 
-  const sources = createMemo(() => snapshot()?.decorations ?? [], undefined, { equals: sameItems });
-  const currentDocument = createMemo(() => readInstanceState(props.instance).doc);
-  const observedDocuments = new WeakMap<DevtoolsDecorationSource["ranges"], ProseMirrorNode>();
+  const sources = createMemo(() => snapshot()?.decorations ?? [], undefined, { equals: sameItems })
+  const currentDocument = createMemo(() => readInstanceState(props.instance).doc)
+  const observedDocuments = new WeakMap<DevtoolsDecorationSource['ranges'], ProseMirrorNode>()
   const currentSources = createMemo(
     () => {
-      const doc = currentDocument();
+      const doc = currentDocument()
       return sources().map((source) => {
         if (!source.stale && !observedDocuments.has(source.ranges))
-          observedDocuments.set(source.ranges, doc);
+          observedDocuments.set(source.ranges, doc)
         return source.stale || observedDocuments.get(source.ranges) === doc
           ? source
-          : { ...source, stale: true };
-      });
+          : { ...source, stale: true }
+      })
     },
     undefined,
-    { equals: sameItems },
-  );
+    { equals: sameItems }
+  )
   const observedNodeViews = createMemo(() => snapshot()?.nodeViews ?? [], undefined, {
-    equals: sameItems,
-  });
+    equals: sameItems
+  })
 
   const plugins = createMemo(() => {
-    const labels = new Map<string, string>();
-    for (const source of sources()) labels.set(source.pluginKey, source.pluginLabel);
-    for (const nodeView of observedNodeViews())
-      labels.set(nodeView.pluginKey, nodeView.pluginLabel);
-    return [...labels].sort((left, right) => left[1].localeCompare(right[1]));
-  });
+    const labels = new Map<string, string>()
+    for (const source of sources()) labels.set(source.pluginKey, source.pluginLabel)
+    for (const nodeView of observedNodeViews()) labels.set(nodeView.pluginKey, nodeView.pluginLabel)
+    return [...labels].sort((left, right) => left[1].localeCompare(right[1]))
+  })
   const rangeList = createMemo(() =>
-    collectDecorationRows(currentSources(), plugin(), kind(), visibleCount()),
-  );
+    collectDecorationRows(currentSources(), plugin(), kind(), visibleCount())
+  )
   const nodeViews = createMemo(() =>
-    observedNodeViews().filter((nodeView) => !plugin() || nodeView.pluginKey === plugin()),
-  );
+    observedNodeViews().filter((nodeView) => !plugin() || nodeView.pluginKey === plugin())
+  )
   const selectedRange = createMemo(
-    () => rangeList().rows.find(({ id }) => id === rangeId()) ?? rangeList().rows[0],
-  );
+    () => rangeList().rows.find(({ id }) => id === rangeId()) ?? rangeList().rows[0]
+  )
   const selectedNodeView = createMemo(
-    () => nodeViews().find(({ id }) => id === nodeViewId()) ?? nodeViews()[0],
-  );
-  const visibleNodeViews = createMemo(() => nodeViews().slice(0, visibleCount()));
+    () => nodeViews().find(({ id }) => id === nodeViewId()) ?? nodeViews()[0]
+  )
+  const visibleNodeViews = createMemo(() => nodeViews().slice(0, visibleCount()))
   const totalRows = (): number =>
-    mode() === "decorations" ? rangeList().total : nodeViews().length;
+    mode() === 'decorations' ? rangeList().total : nodeViews().length
   const counts = createMemo(() =>
     nodeViews().reduce(
       (totals, item) => ({
         live: totals.live + Number(!item.destroyed),
         updates: totals.updates + item.updates,
-        destroys: totals.destroys + item.destroys,
+        destroys: totals.destroys + item.destroys
       }),
-      { live: 0, updates: 0, destroys: 0 },
-    ),
-  );
+      { live: 0, updates: 0, destroys: 0 }
+    )
+  )
 
   const resetOverlay = (): void => {
-    setOverlay(false);
-    setOverlayError(undefined);
-    overlayDocument = undefined;
-  };
+    setOverlay(false)
+    setOverlayError(undefined)
+    overlayDocument = undefined
+  }
   const resetList = (): void => {
-    setVisibleCount(PAGE_SIZE);
-    resetOverlay();
-  };
+    setVisibleCount(PAGE_SIZE)
+    resetOverlay()
+  }
 
   createEffect(() => {
-    const selected = selectedRange();
-    const view = props.instance.view;
-    const doc = currentDocument();
-    if (!overlay() || mode() !== "decorations" || !selected) return;
+    const selected = selectedRange()
+    const view = props.instance.view
+    const doc = currentDocument()
+    if (!overlay() || mode() !== 'decorations' || !selected) return
     if (selected.source.stale || doc !== overlayDocument || view.state.doc !== doc) {
-      resetOverlay();
-      return;
+      resetOverlay()
+      return
     }
     const cleanup = mountDecorationOverlay(view, selected.range, () => {
-      setOverlay(false);
-      setOverlayError("This position is no longer available in the editor.");
-    });
-    onCleanup(cleanup);
-  });
+      setOverlay(false)
+      setOverlayError('This position is no longer available in the editor.')
+    })
+    onCleanup(cleanup)
+  })
 
   return (
     <Show when={diagnostics()} fallback={<DiagnosticsSetup />}>
@@ -172,12 +171,12 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
           <ViewSwitch
             label="Decoration diagnostics view"
             onChange={(next) => {
-              setMode(next);
-              resetList();
+              setMode(next)
+              resetList()
             }}
             options={[
-              { value: "decorations", label: `Decorations ${rangeList().total}` },
-              { value: "nodeViews", label: `Node views ${nodeViews().length}` },
+              { value: 'decorations', label: `Decorations ${rangeList().total}` },
+              { value: 'nodeViews', label: `Node views ${nodeViews().length}` }
             ]}
             value={mode()}
           />
@@ -185,21 +184,21 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
             aria-label="Filter diagnostics by plugin"
             class={panelStyles.pmInstanceSelect}
             onChange={(event) => {
-              setPlugin(event.currentTarget.value);
-              resetList();
+              setPlugin(event.currentTarget.value)
+              resetList()
             }}
             value={plugin()}
           >
             <option value="">All plugins</option>
             <For each={plugins()}>{([key, label]) => <option value={key}>{label}</option>}</For>
           </select>
-          <Show when={mode() === "decorations"}>
+          <Show when={mode() === 'decorations'}>
             <select
               aria-label="Filter decoration type"
               class={panelStyles.pmInstanceSelect}
               onChange={(event) => {
-                setKind(event.currentTarget.value);
-                resetList();
+                setKind(event.currentTarget.value)
+                resetList()
               }}
               value={kind()}
             >
@@ -210,7 +209,7 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
             </select>
           </Show>
         </div>
-        <Show when={mode() === "nodeViews"}>
+        <Show when={mode() === 'nodeViews'}>
           <div aria-label="Retained NodeView lifecycle counts" class={panelStyles.pmInspectorStats}>
             <Badge>{nodeViews().length} retained creations</Badge>
             <Badge tone="green">{counts().live} live</Badge>
@@ -234,21 +233,21 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
               when={totalRows() > 0}
               fallback={
                 <EmptyState>
-                  {plugin() || kind() !== "all"
-                    ? "No observations match these filters."
-                    : mode() === "decorations"
-                      ? "No decorations observed yet. Interact with an editor using instrumented decoration plugins."
-                      : "No NodeViews observed yet. Instrument plugins before creating the editor to capture NodeView creation."}
+                  {plugin() || kind() !== 'all'
+                    ? 'No observations match these filters.'
+                    : mode() === 'decorations'
+                      ? 'No decorations observed yet. Interact with an editor using instrumented decoration plugins.'
+                      : 'No NodeViews observed yet. Instrument plugins before creating the editor to capture NodeView creation.'}
                 </EmptyState>
               }
             >
               <ul
                 aria-label={
-                  mode() === "decorations" ? "Observed decorations" : "Observed NodeViews"
+                  mode() === 'decorations' ? 'Observed decorations' : 'Observed NodeViews'
                 }
                 class={panelStyles.pmList}
               >
-                <Show when={mode() === "decorations"}>
+                <Show when={mode() === 'decorations'}>
                   <For each={rangeList().rows}>
                     {(item) => (
                       <li>
@@ -256,8 +255,8 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                           aria-pressed={selectedRange()?.id === item.id}
                           class={panelStyles.pmListRow}
                           onClick={() => {
-                            setRangeId(item.id);
-                            resetOverlay();
+                            setRangeId(item.id)
+                            resetOverlay()
                           }}
                           type="button"
                         >
@@ -276,7 +275,7 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                     )}
                   </For>
                 </Show>
-                <Show when={mode() === "nodeViews"}>
+                <Show when={mode() === 'nodeViews'}>
                   <For each={visibleNodeViews()}>
                     {(item) => (
                       <li>
@@ -294,8 +293,8 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                               {item.pluginLabel} · {item.updates} updates
                             </span>
                           </span>
-                          <Badge tone={item.destroyed ? undefined : "green"}>
-                            {item.destroyed ? "destroyed" : "live"}
+                          <Badge tone={item.destroyed ? undefined : 'green'}>
+                            {item.destroyed ? 'destroyed' : 'live'}
                           </Badge>
                         </button>
                       </li>
@@ -315,7 +314,7 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
             </Show>
           </div>
           <div class={panelStyles.pmPane}>
-            <Show when={mode() === "decorations"}>
+            <Show when={mode() === 'decorations'}>
               <Show
                 when={selectedRange()}
                 fallback={
@@ -331,8 +330,8 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                         {selected().source.pluginLabel}
                       </span>
                       <Badge>{selected().range.kind}</Badge>
-                      <Badge tone={selected().source.stale ? "yellow" : "green"}>
-                        {selected().source.stale ? "stale" : "current document"}
+                      <Badge tone={selected().source.stale ? 'yellow' : 'green'}>
+                        {selected().source.stale ? 'stale' : 'current document'}
                       </Badge>
                     </div>
                     <div class={panelStyles.pmInspectorStats}>
@@ -346,17 +345,17 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                         class={panelStyles.pmButton}
                         disabled={selected().source.stale}
                         onClick={() => {
-                          if (overlay()) resetOverlay();
+                          if (overlay()) resetOverlay()
                           else {
-                            if (props.instance.view.state.doc !== currentDocument()) return;
-                            overlayDocument = currentDocument();
-                            setOverlayError(undefined);
-                            setOverlay(true);
+                            if (props.instance.view.state.doc !== currentDocument()) return
+                            overlayDocument = currentDocument()
+                            setOverlayError(undefined)
+                            setOverlay(true)
                           }
                         }}
                         type="button"
                       >
-                        {overlay() ? "Hide positions in editor" : "Show positions in editor"}
+                        {overlay() ? 'Hide positions in editor' : 'Show positions in editor'}
                       </button>
                       <span class={panelStyles.pmMuted}>
                         Multiline ranges show their endpoints.
@@ -386,7 +385,7 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                 )}
               </Show>
             </Show>
-            <Show when={mode() === "nodeViews"}>
+            <Show when={mode() === 'nodeViews'}>
               <Show
                 when={selectedNodeView()}
                 fallback={
@@ -399,8 +398,8 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                       <span class={panelStyles.pmSectionTitle}>
                         {selected().nodeType} #{selected().id}
                       </span>
-                      <Badge tone={selected().destroyed ? undefined : "green"}>
-                        {selected().destroyed ? "destroyed" : "live"}
+                      <Badge tone={selected().destroyed ? undefined : 'green'}>
+                        {selected().destroyed ? 'destroyed' : 'live'}
                       </Badge>
                     </div>
                     <table aria-label="Selected NodeView lifecycle" class={panelStyles.pmTable}>
@@ -411,7 +410,7 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
                         </tr>
                         <tr>
                           <th scope="row">Last observed position</th>
-                          <td>{selected().position ?? "unavailable"}</td>
+                          <td>{selected().position ?? 'unavailable'}</td>
                         </tr>
                         <tr>
                           <th scope="row">Updates</th>
@@ -461,5 +460,5 @@ export function DecorationsView(props: { instance: RegisteredProseMirrorInstance
         </ResizableSplit>
       </div>
     </Show>
-  );
+  )
 }

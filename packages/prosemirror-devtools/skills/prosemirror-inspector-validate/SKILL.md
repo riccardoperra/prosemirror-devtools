@@ -2,7 +2,7 @@
 name: prosemirror-inspector-validate
 description: Validate a requested ProseMirror editor behavior using actual browser actions and ProseMirror Inspector evidence, optionally through computer use alone. Use for behavioral verification, regression reproduction or acceptance checks, not source-only review.
 metadata:
-  inspection-protocol: "1"
+  inspection-protocol: '1'
 ---
 
 # Validate an editor behavior

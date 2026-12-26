@@ -1,4 +1,4 @@
-const showcase = process.env.VITE_SHOWCASE === "true";
+const showcase = process.env.VITE_SHOWCASE === 'true'
 
 /**
  * The GitHub Pages showcase is a production build with the inspector on. Ordinary builds only get
@@ -8,14 +8,14 @@ const showcase = process.env.VITE_SHOWCASE === "true";
  */
 export function showcaseConfig(entries: readonly string[] = []) {
   return {
-    define: { "import.meta.env.VITE_SHOWCASE": JSON.stringify(String(showcase)) },
+    define: { 'import.meta.env.VITE_SHOWCASE': JSON.stringify(String(showcase)) },
     resolve: {
       alias: showcase
         ? entries.map((entry) => ({
             find: new RegExp(`^prosemirror-inspector/${entry}$`),
-            replacement: `prosemirror-inspector/${entry}/production`,
+            replacement: `prosemirror-inspector/${entry}/production`
           }))
-        : [],
-    },
-  };
+        : []
+    }
+  }
 }

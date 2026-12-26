@@ -1,4 +1,4 @@
-import type { ReactNodeViewProps } from "@tiptap/react";
+import type { ReactNodeViewProps } from '@tiptap/react'
 
 /**
  * Tiptap rerenders a node view whenever its decorations change, which happens to two rows on every
@@ -7,7 +7,7 @@ import type { ReactNodeViewProps } from "@tiptap/react";
  */
 export function sameNodeAndSelection(
   previous: Readonly<ReactNodeViewProps>,
-  next: Readonly<ReactNodeViewProps>,
+  next: Readonly<ReactNodeViewProps>
 ): boolean {
-  return previous.node === next.node && previous.selected === next.selected;
+  return previous.node === next.node && previous.selected === next.selected
 }

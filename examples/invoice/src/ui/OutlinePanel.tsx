@@ -1,15 +1,15 @@
-import type { Editor } from "@tiptap/core";
-import { useEditorState } from "@tiptap/react";
-import { useCallback } from "react";
+import type { Editor } from '@tiptap/core'
+import { useEditorState } from '@tiptap/react'
+import { useCallback } from 'react'
 
-import { revealOutlineEntry } from "../invoice/commands";
+import { revealOutlineEntry } from '../invoice/commands'
 import {
   findOutlineEntry,
   outlineEntryById,
   outlineSignature,
   readOutline,
-  type OutlineEntry,
-} from "../invoice/outline";
+  type OutlineEntry
+} from '../invoice/outline'
 
 function Badges({ entry }: { entry: OutlineEntry }) {
   return (
@@ -25,29 +25,29 @@ function Badges({ entry }: { entry: OutlineEntry }) {
         </span>
       ) : null}
     </>
-  );
+  )
 }
 
 function OutlineButton({
   entry,
   activeId,
-  onJump,
+  onJump
 }: {
-  entry: OutlineEntry;
-  activeId: string | null;
-  onJump: (id: string) => void;
+  entry: OutlineEntry
+  activeId: string | null
+  onJump: (id: string) => void
 }) {
   return (
     <button
       type="button"
       className="outline-entry"
-      aria-current={entry.id === activeId ? "location" : undefined}
+      aria-current={entry.id === activeId ? 'location' : undefined}
       onClick={() => onJump(entry.id)}
     >
       <span className="outline-label">{entry.label}</span>
       <Badges entry={entry} />
     </button>
-  );
+  )
 }
 
 export function OutlinePanel({ editor }: { editor: Editor }) {
@@ -55,23 +55,23 @@ export function OutlinePanel({ editor }: { editor: Editor }) {
   const { activeId } = useEditorState({
     editor,
     selector: ({ editor: current }) => {
-      const { doc, selection } = current.state;
-      const outline = readOutline(doc);
+      const { doc, selection } = current.state
+      const outline = readOutline(doc)
       return {
         signature: outlineSignature(outline),
-        activeId: findOutlineEntry(outline, selection.from)?.id ?? null,
-      };
+        activeId: findOutlineEntry(outline, selection.from)?.id ?? null
+      }
     },
-    equalityFn: (a, b) => a.signature === b?.signature && a.activeId === b.activeId,
-  });
-  const outline = readOutline(editor.state.doc);
+    equalityFn: (a, b) => a.signature === b?.signature && a.activeId === b.activeId
+  })
+  const outline = readOutline(editor.state.doc)
   const onJump = useCallback(
     (id: string) => {
-      const entry = outlineEntryById(readOutline(editor.state.doc), id);
-      if (entry) revealOutlineEntry(editor, entry);
+      const entry = outlineEntryById(readOutline(editor.state.doc), id)
+      if (entry) revealOutlineEntry(editor, entry)
     },
-    [editor],
-  );
+    [editor]
+  )
   return (
     <details className="sidebar-section outline" open>
       <summary>
@@ -96,5 +96,5 @@ export function OutlinePanel({ editor }: { editor: Editor }) {
         </ol>
       </nav>
     </details>
-  );
+  )
 }

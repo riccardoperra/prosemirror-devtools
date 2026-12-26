@@ -1,19 +1,19 @@
-import { Show, type JSX } from "solid-js";
+import { Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../styles";
+import { cx, panelStyles } from '../styles'
 
 export interface EmptyStateProps {
   /** One sentence saying what will appear here, or "Loading …". */
-  children: JSX.Element;
+  children: JSX.Element
   /** Optional second sentence saying how to make content appear. */
-  detail?: JSX.Element;
+  detail?: JSX.Element
   /** Optional single action, for example a button. */
-  action?: JSX.Element;
+  action?: JSX.Element
   /** Optional decorative mark shown above the text. */
-  mark?: JSX.Element;
+  mark?: JSX.Element
   /** Use "status" for loading and other transient states that should be announced. */
-  role?: "status" | undefined;
-  class?: string | undefined;
+  role?: 'status' | undefined
+  class?: string | undefined
 }
 
 /**
@@ -34,7 +34,7 @@ export function EmptyState(props: EmptyStateProps): JSX.Element {
         </Show>
       </div>
     </div>
-  );
+  )
 }
 
 /** Shown when no ProseMirror view is registered with the inspector. */
@@ -52,5 +52,5 @@ export function NoInstancesState(): JSX.Element {
     >
       No ProseMirror instances are registered.
     </EmptyState>
-  );
+  )
 }

@@ -1,28 +1,28 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 
-import type { TransactionRecord } from "../../../core/types";
-import { JsonTree } from "../../json-tree";
-import { useOptionalPanelContext } from "../../panel-provider";
-import { panelStyles } from "../../styles";
-import { Badge } from "../../ui/badge";
-import { readDispatchEffects } from "./read-dispatch-effects";
+import type { TransactionRecord } from '../../../core/types'
+import { JsonTree } from '../../json-tree'
+import { useOptionalPanelContext } from '../../panel-provider'
+import { panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { readDispatchEffects } from './read-dispatch-effects'
 
 export function DispatchEffects(props: {
-  record: TransactionRecord;
-  showRaw?: boolean;
+  record: TransactionRecord
+  showRaw?: boolean
 }): JSX.Element {
-  const panel = useOptionalPanelContext();
+  const panel = useOptionalPanelContext()
   const observations = createMemo(() =>
-    readDispatchEffects(props.record, panel?.dispatchPresenters()),
-  );
-  const [open, setOpen] = createSignal(false);
+    readDispatchEffects(props.record, panel?.dispatchPresenters())
+  )
+  const [open, setOpen] = createSignal(false)
   return (
     <Show when={observations().length > 0}>
       <section aria-label="Captured dispatch effects" class={panelStyles.pmDispatchEffects}>
         <For each={observations()}>
           {({ effect }) => (
             <p>
-              <Show when={effect.badge}>{(badge) => <Badge tone="blue">{badge()}</Badge>}</Show>{" "}
+              <Show when={effect.badge}>{(badge) => <Badge tone="blue">{badge()}</Badge>}</Show>{' '}
               <strong>{effect.label}</strong> {effect.text}
               <Show when={effect.note}>{(note) => <small>{note()}</small>}</Show>
             </p>
@@ -44,5 +44,5 @@ export function DispatchEffects(props: {
         </Show>
       </section>
     </Show>
-  );
+  )
 }

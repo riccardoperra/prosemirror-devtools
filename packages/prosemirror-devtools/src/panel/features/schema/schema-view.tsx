@@ -1,53 +1,52 @@
-import { readInstanceState } from "../../store/instance-state";
-import type { Node as ProseMirrorNode } from "prosemirror-model";
-import { createMemo, createSignal, Show, type JSX } from "solid-js";
+import type { Node as ProseMirrorNode } from 'prosemirror-model'
+import { createMemo, createSignal, Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../../styles";
-
-import { inspectSchema } from "../../../core/serialize";
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { JsonTree } from "../../json-tree";
-import { Badge } from "../../ui/badge";
-import { useOptionalPanelInspection } from "../../panel-provider";
+import { inspectSchema } from '../../../core/serialize'
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { JsonTree } from '../../json-tree'
+import { useOptionalPanelInspection } from '../../panel-provider'
+import { readInstanceState } from '../../store/instance-state'
+import { cx, panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
 
 export interface SchemaViewProps {
-  instance: RegisteredProseMirrorInstance;
+  instance: RegisteredProseMirrorInstance
 }
 
 export function SchemaView(props: SchemaViewProps): JSX.Element {
-  const state = createMemo(() => readInstanceState(props.instance));
-  const editorSchema = createMemo(() => state().schema);
-  const schema = createMemo(() => inspectSchema(editorSchema()));
-  const inspection = useOptionalPanelInspection();
+  const state = createMemo(() => readInstanceState(props.instance))
+  const editorSchema = createMemo(() => state().schema)
+  const schema = createMemo(() => inspectSchema(editorSchema()))
+  const inspection = useOptionalPanelInspection()
   const [requestedPosition, setRequestedPosition] = createSignal<{
-    doc: ProseMirrorNode;
-    value: string;
-  }>();
+    doc: ProseMirrorNode
+    value: string
+  }>()
   const positionText = createMemo(() => {
-    const currentState = state();
-    const requested = requestedPosition();
-    const shared = inspection?.position();
+    const currentState = state()
+    const requested = requestedPosition()
+    const shared = inspection?.position()
     return requested?.doc === currentState.doc
       ? requested.value
-      : String(shared?.doc === currentState.doc ? shared.pos : currentState.selection.head);
-  });
+      : String(shared?.doc === currentState.doc ? shared.pos : currentState.selection.head)
+  })
   const context = createMemo(() => {
-    const currentState = state();
-    const position = Number(positionText());
+    const currentState = state()
+    const position = Number(positionText())
     if (
       !positionText().trim() ||
       !Number.isInteger(position) ||
       position < 0 ||
       position > currentState.doc.content.size
     )
-      return undefined;
-    const resolved = currentState.doc.resolve(position);
-    const index = resolved.index();
-    let validity = "Valid document";
+      return undefined
+    const resolved = currentState.doc.resolve(position)
+    const index = resolved.index()
+    let validity = 'Valid document'
     try {
-      currentState.doc.check();
+      currentState.doc.check()
     } catch (error) {
-      validity = error instanceof Error ? error.message : String(error);
+      validity = error instanceof Error ? error.message : String(error)
     }
     return {
       position,
@@ -63,9 +62,9 @@ export function SchemaView(props: SchemaViewProps): JSX.Element {
         .filter((type) => resolved.parent.type.allowsMarkType(type))
         .map(({ name }) => name),
       activeMarks: resolved.marks().map(({ type }) => type.name),
-      contentExpression: resolved.parent.type.spec.content ?? "",
-    };
-  });
+      contentExpression: resolved.parent.type.spec.content ?? ''
+    }
+  })
 
   return (
     <div class={cx(panelStyles.pmDetailColumns, panelStyles.pmScroll)}>
@@ -79,7 +78,7 @@ export function SchemaView(props: SchemaViewProps): JSX.Element {
           </Show>
           <div class={panelStyles.pmPaneHeader}>
             <label>
-              Position{" "}
+              Position{' '}
               <input
                 aria-label="Schema inspection position"
                 class={panelStyles.pmSearch}
@@ -90,15 +89,15 @@ export function SchemaView(props: SchemaViewProps): JSX.Element {
                 onInput={(event) => {
                   setRequestedPosition({
                     doc: state().doc,
-                    value: event.currentTarget.value,
-                  });
-                  const pos = Number(event.currentTarget.value);
+                    value: event.currentTarget.value
+                  })
+                  const pos = Number(event.currentTarget.value)
                   if (event.currentTarget.value.trim())
                     inspection?.selectPosition({
                       doc: state().doc,
                       pos,
-                      isRoot: false,
-                    });
+                      isRoot: false
+                    })
                 }}
               />
             </label>
@@ -130,5 +129,5 @@ export function SchemaView(props: SchemaViewProps): JSX.Element {
         <JsonTree defaultExpandedDepth={1} value={schema().marks} />
       </div>
     </div>
-  );
+  )
 }

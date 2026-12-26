@@ -1,17 +1,16 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../styles";
-
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { compareSnapshots } from "../../../core/snapshots";
-import { Badge } from "../../ui/badge";
-import { downloadSnapshot } from "./snapshot-files";
-import { useSnapshots } from "./use-snapshots";
-import { SnapshotComparison } from "./snapshot-comparison";
-import { EmptyState } from "../../ui/empty-state";
+import { compareSnapshots } from '../../../core/snapshots'
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { EmptyState } from '../../ui/empty-state'
+import { SnapshotComparison } from './snapshot-comparison'
+import { downloadSnapshot } from './snapshot-files'
+import { useSnapshots } from './use-snapshots'
 
 export interface SnapshotsViewProps {
-  instance: RegisteredProseMirrorInstance;
+  instance: RegisteredProseMirrorInstance
 }
 
 export function SnapshotsView(props: SnapshotsViewProps): JSX.Element {
@@ -25,18 +24,18 @@ export function SnapshotsView(props: SnapshotsViewProps): JSX.Element {
     previewRestore,
     confirmRestore,
     cancelRestore,
-    remove,
-  } = useSnapshots(() => props.instance);
-  const [beforeId, setBeforeId] = createSignal("");
-  const [afterId, setAfterId] = createSignal("");
-  const before = createMemo(() => snapshots().find(({ id }) => id === beforeId()));
-  const after = createMemo(() => snapshots().find(({ id }) => id === afterId()));
+    remove
+  } = useSnapshots(() => props.instance)
+  const [beforeId, setBeforeId] = createSignal('')
+  const [afterId, setAfterId] = createSignal('')
+  const before = createMemo(() => snapshots().find(({ id }) => id === beforeId()))
+  const after = createMemo(() => snapshots().find(({ id }) => id === afterId()))
   const comparison = createMemo(() => {
-    const first = before();
-    const second = after();
-    return first && second ? compareSnapshots(first, second) : undefined;
-  });
-  let input: HTMLInputElement | undefined;
+    const first = before()
+    const second = after()
+    return first && second ? compareSnapshots(first, second) : undefined
+  })
+  let input: HTMLInputElement | undefined
 
   return (
     <div class={panelStyles.pmScroll}>
@@ -48,12 +47,12 @@ export function SnapshotsView(props: SnapshotsViewProps): JSX.Element {
           accept="application/json,.json"
           hidden
           onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            if (file) void importFile(file);
-            event.currentTarget.value = "";
+            const file = event.currentTarget.files?.[0]
+            if (file) void importFile(file)
+            event.currentTarget.value = ''
           }}
           ref={(element) => {
-            input = element;
+            input = element
           }}
           type="file"
         />
@@ -81,13 +80,13 @@ export function SnapshotsView(props: SnapshotsViewProps): JSX.Element {
           <span class={panelStyles.pmPaneTitle}>Compare checkpoints</span>
           <For
             each={[
-              { label: "Checkpoint A", value: beforeId, select: setBeforeId },
-              { label: "Checkpoint B", value: afterId, select: setAfterId },
+              { label: 'Checkpoint A', value: beforeId, select: setBeforeId },
+              { label: 'Checkpoint B', value: afterId, select: setAfterId }
             ]}
           >
             {(field) => (
               <label>
-                {field.label}{" "}
+                {field.label}{' '}
                 <select
                   aria-label={field.label}
                   class={panelStyles.pmInstanceSelect}
@@ -194,5 +193,5 @@ export function SnapshotsView(props: SnapshotsViewProps): JSX.Element {
         </div>
       </Show>
     </div>
-  );
+  )
 }

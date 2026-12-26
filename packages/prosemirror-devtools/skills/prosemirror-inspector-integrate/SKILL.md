@@ -2,7 +2,7 @@
 name: prosemirror-inspector-integrate
 description: Integrate ProseMirror Inspector into ProseMirror, Tiptap or React ProseMirror and verify registration, capture capabilities and cleanup. Use when adding or repairing an integration, rather than diagnosing an already connected editor.
 metadata:
-  inspection-protocol: "1"
+  inspection-protocol: '1'
 ---
 
 # Integrate ProseMirror Inspector

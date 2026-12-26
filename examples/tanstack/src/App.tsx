@@ -1,21 +1,22 @@
-import { useState } from "react";
-import { TanStackDevtools } from "@tanstack/react-devtools";
-import { prosemirrorDevtoolsStore } from "prosemirror-inspector";
-import { createProseMirrorDevtoolsPlugin } from "prosemirror-inspector/react";
-import { playgroundDevtoolsExtension } from "./DevtoolsIntegrationExtension";
-import { ProseMirrorEditor } from "./ProseMirrorEditor";
-import { webMcp } from "./webmcp";
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { prosemirrorDevtoolsStore } from 'prosemirror-inspector'
+import { createProseMirrorDevtoolsPlugin } from 'prosemirror-inspector/react'
+import { useState } from 'react'
+
+import { playgroundDevtoolsExtension } from './DevtoolsIntegrationExtension'
+import { ProseMirrorEditor } from './ProseMirrorEditor'
+import { webMcp } from './webmcp'
 
 const prosemirrorPlugin = createProseMirrorDevtoolsPlugin({
-  defaultPanel: "playground-integration",
+  defaultPanel: 'playground-integration',
   extensions: webMcp
     ? [playgroundDevtoolsExtension, webMcp.extension]
     : [playgroundDevtoolsExtension],
-  store: prosemirrorDevtoolsStore,
-});
+  store: prosemirrorDevtoolsStore
+})
 
 export function App() {
-  const [latencyEnabled, setLatencyEnabled] = useState(false);
+  const [latencyEnabled, setLatencyEnabled] = useState(false)
 
   return (
     <main className="playground">
@@ -53,12 +54,12 @@ export function App() {
 
       <TanStackDevtools
         config={{
-          position: "bottom-right",
+          position: 'bottom-right',
           hideUntilHover: false,
-          openHotkey: ["CtrlOrMeta", "Shift", "D"],
+          openHotkey: ['CtrlOrMeta', 'Shift', 'D']
         }}
         plugins={[prosemirrorPlugin]}
       />
     </main>
-  );
+  )
 }

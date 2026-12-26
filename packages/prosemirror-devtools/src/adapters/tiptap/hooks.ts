@@ -5,23 +5,23 @@ import {
   setupTiptapDevtools,
   type TiptapDevtoolsEditor,
   type TiptapDevtoolsOptions,
-  type TiptapDispatchTransactionProps,
-} from "./lifecycle";
+  type TiptapDispatchTransactionProps
+} from './lifecycle'
 
 /** The `this` Tiptap binds in extension hooks, reduced to the part the hooks read. */
 export interface TiptapDevtoolsHookContext<TEditor extends TiptapDevtoolsEditor> {
-  readonly editor: TEditor;
+  readonly editor: TEditor
 }
 
 /** Extension hooks to spread into the application's own `Extension.create` config. */
 export interface TiptapDevtoolsHooks<TEditor extends TiptapDevtoolsEditor> {
-  onBeforeCreate(this: TiptapDevtoolsHookContext<TEditor>): void;
-  onCreate(this: TiptapDevtoolsHookContext<TEditor>): void;
+  onBeforeCreate(this: TiptapDevtoolsHookContext<TEditor>): void
+  onCreate(this: TiptapDevtoolsHookContext<TEditor>): void
   dispatchTransaction(
     this: TiptapDevtoolsHookContext<TEditor>,
-    props: TiptapDispatchTransactionProps,
-  ): void;
-  onDestroy(this: TiptapDevtoolsHookContext<TEditor>): void;
+    props: TiptapDispatchTransactionProps
+  ): void
+  onDestroy(this: TiptapDevtoolsHookContext<TEditor>): void
 }
 
 /**
@@ -29,25 +29,25 @@ export interface TiptapDevtoolsHooks<TEditor extends TiptapDevtoolsEditor> {
  * Pass a function when an option needs the editor, such as `createTiptapInspector({ editor })`.
  */
 export function createTiptapDevtoolsHooks<
-  TEditor extends TiptapDevtoolsEditor = TiptapDevtoolsEditor,
+  TEditor extends TiptapDevtoolsEditor = TiptapDevtoolsEditor
 >(
-  options: TiptapDevtoolsOptions | ((editor: TEditor) => TiptapDevtoolsOptions),
+  options: TiptapDevtoolsOptions | ((editor: TEditor) => TiptapDevtoolsOptions)
 ): TiptapDevtoolsHooks<TEditor> {
   return {
     onBeforeCreate() {
       setupTiptapDevtools(
         this.editor,
-        typeof options === "function" ? options(this.editor) : options,
-      );
+        typeof options === 'function' ? options(this.editor) : options
+      )
     },
     onCreate() {
-      attachTiptapDevtools(this.editor);
+      attachTiptapDevtools(this.editor)
     },
     dispatchTransaction(props) {
-      dispatchTiptapTransaction(this.editor, props);
+      dispatchTiptapTransaction(this.editor, props)
     },
     onDestroy() {
-      detachTiptapDevtools(this.editor);
-    },
-  };
+      detachTiptapDevtools(this.editor)
+    }
+  }
 }

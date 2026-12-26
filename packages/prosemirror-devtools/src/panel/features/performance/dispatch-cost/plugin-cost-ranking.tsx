@@ -1,23 +1,22 @@
-import { createUniqueId, Show, type JSX } from "solid-js";
+import { createUniqueId, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../../styles";
-
-import type { PluginTimingGroup } from "../../../../performance/group-plugin-timings";
-import { FAST_PLUGIN_THRESHOLD_MS } from "./model";
-import { PluginCostChart } from "./plugin-cost-chart";
-import { PluginTimingDetails } from "./plugin-timing-details";
+import type { PluginTimingGroup } from '../../../../performance/group-plugin-timings'
+import { panelStyles } from '../../../styles'
+import { FAST_PLUGIN_THRESHOLD_MS } from './model'
+import { PluginCostChart } from './plugin-cost-chart'
+import { PluginTimingDetails } from './plugin-timing-details'
 
 export interface PluginCostRankingProps {
-  groups: readonly PluginTimingGroup[];
-  visibleGroups: readonly PluginTimingGroup[];
-  hiddenFastPluginCount: number;
-  showAllFastPlugins: boolean;
-  onToggleFastPlugins: () => void;
-  dispatchDuration: number;
+  groups: readonly PluginTimingGroup[]
+  visibleGroups: readonly PluginTimingGroup[]
+  hiddenFastPluginCount: number
+  showAllFastPlugins: boolean
+  onToggleFastPlugins: () => void
+  dispatchDuration: number
 }
 
 export function PluginCostRanking(props: PluginCostRankingProps): JSX.Element {
-  const chartId = createUniqueId();
+  const chartId = createUniqueId()
 
   return (
     <>
@@ -33,7 +32,7 @@ export function PluginCostRanking(props: PluginCostRankingProps): JSX.Element {
             onClick={props.onToggleFastPlugins}
             type="button"
           >
-            <span aria-hidden="true">{props.showAllFastPlugins ? "−" : "+"}</span>
+            <span aria-hidden="true">{props.showAllFastPlugins ? '−' : '+'}</span>
             {props.showAllFastPlugins
               ? `Hide ${props.hiddenFastPluginCount} plugins under ${FAST_PLUGIN_THRESHOLD_MS} ms`
               : `${props.hiddenFastPluginCount} plugins < ${FAST_PLUGIN_THRESHOLD_MS} ms`}
@@ -42,5 +41,5 @@ export function PluginCostRanking(props: PluginCostRankingProps): JSX.Element {
       </Show>
       <PluginTimingDetails dispatchDuration={props.dispatchDuration} groups={props.groups} />
     </>
-  );
+  )
 }

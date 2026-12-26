@@ -1,55 +1,55 @@
-import { createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
-import { render } from "solid-js/web";
+import { createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js'
+import { render } from 'solid-js/web'
 
-import type { DevtoolsExtension } from "../../../core/extensions";
+import type { DevtoolsExtension } from '../../../core/extensions'
 import {
   createWebMcpRecorder,
   type WebMcpCall,
   type WebMcpInspectorOptions,
-  type WebMcpToolMetadata,
-} from "../../../core/webmcp";
-import { formatMs } from "../../formatters";
-import { cx, panelStyles } from "../../styles";
-import { ViewSwitch } from "../../ui/view-switch";
-import { Badge } from "../../ui/badge";
-import { ResizableSplit } from "../../ui/resizable-split";
-import { EmptyState } from "../../ui/empty-state";
+  type WebMcpToolMetadata
+} from '../../../core/webmcp'
+import { formatMs } from '../../formatters'
+import { cx, panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { EmptyState } from '../../ui/empty-state'
+import { ResizableSplit } from '../../ui/resizable-split'
+import { ViewSwitch } from '../../ui/view-switch'
 
-type Recorder = ReturnType<typeof createWebMcpRecorder>;
-type BadgeTone = "green" | "yellow" | "red" | "blue" | undefined;
+type Recorder = ReturnType<typeof createWebMcpRecorder>
+type BadgeTone = 'green' | 'yellow' | 'red' | 'blue' | undefined
 
 const callStatus = {
-  pending: { label: "Pending", tone: "yellow" },
-  canceled: { label: "Canceled", tone: undefined },
-  succeeded: { label: "Returned", tone: "green" },
-  failed: { label: "Failed", tone: "red" },
-} as const;
+  pending: { label: 'Pending', tone: 'yellow' },
+  canceled: { label: 'Canceled', tone: undefined },
+  succeeded: { label: 'Returned', tone: 'green' },
+  failed: { label: 'Failed', tone: 'red' }
+} as const
 
 const callSources = {
-  webmcp: { label: "Native WebMCP", short: "Native" },
-  "chrome-devtools-mcp": { label: "Chrome DevTools MCP", short: "Chrome MCP" },
-} as const;
+  webmcp: { label: 'Native WebMCP', short: 'Native' },
+  'chrome-devtools-mcp': { label: 'Chrome DevTools MCP', short: 'Chrome MCP' }
+} as const
 
 /** Tones for the inspection protocol's result kinds. Unknown kinds stay neutral. */
 const resultTones: Record<string, BadgeTone> = {
-  available: "green",
-  passed: "green",
-  failed: "red",
-  error: "red",
-  expired: "yellow",
-  inconclusive: "yellow",
-  unobserved: "yellow",
-  disabled: "yellow",
-  unavailable: "yellow",
-  truncated: "yellow",
-};
+  available: 'green',
+  passed: 'green',
+  failed: 'red',
+  error: 'red',
+  expired: 'yellow',
+  inconclusive: 'yellow',
+  unobserved: 'yellow',
+  disabled: 'yellow',
+  unavailable: 'yellow',
+  truncated: 'yellow'
+}
 
 function resultKind(call: WebMcpCall): string | undefined {
-  return call.status === "succeeded" ? call.resultKind : undefined;
+  return call.status === 'succeeded' ? call.resultKind : undefined
 }
 
 function callDuration(call: WebMcpCall): string {
-  return "duration" in call ? formatMs(call.duration) : "";
+  return 'duration' in call ? formatMs(call.duration) : ''
 }
 
 function ResultBadge(props: { kind: string; prefix?: boolean }): JSX.Element {
@@ -57,12 +57,12 @@ function ResultBadge(props: { kind: string; prefix?: boolean }): JSX.Element {
     <Badge tone={Object.hasOwn(resultTones, props.kind) ? resultTones[props.kind] : undefined}>
       {props.prefix ? `Result ${props.kind}` : props.kind}
     </Badge>
-  );
+  )
 }
 
 function StatusBadge(props: { call: WebMcpCall }): JSX.Element {
-  const status = () => callStatus[props.call.status];
-  return <Badge tone={status().tone}>{status().label}</Badge>;
+  const status = () => callStatus[props.call.status]
+  return <Badge tone={status().tone}>{status().label}</Badge>
 }
 
 /** The row shows the most informative outcome: the result kind, or the call status. */
@@ -71,7 +71,7 @@ function OutcomeBadge(props: { call: WebMcpCall }): JSX.Element {
     <Show when={resultKind(props.call)} fallback={<StatusBadge call={props.call} />}>
       {(kind) => <ResultBadge kind={kind()} />}
     </Show>
-  );
+  )
 }
 
 function Payload(props: { label: string; value: string }): JSX.Element {
@@ -82,17 +82,17 @@ function Payload(props: { label: string; value: string }): JSX.Element {
       </div>
       <pre class={panelStyles.pmCode}>{props.value}</pre>
     </section>
-  );
+  )
 }
 
 function CallDetails(props: { call: WebMcpCall }): JSX.Element {
-  const duration = () => callDuration(props.call);
+  const duration = () => callDuration(props.call)
   const outcome = () => {
-    const call = props.call;
-    if (call.status === "succeeded") return <Payload label="Result" value={call.output} />;
-    if (call.status === "failed") return <Payload label="Error" value={call.error} />;
-    return undefined;
-  };
+    const call = props.call
+    if (call.status === 'succeeded') return <Payload label="Result" value={call.output} />
+    if (call.status === 'failed') return <Payload label="Error" value={call.error} />
+    return undefined
+  }
 
   return (
     <>
@@ -110,12 +110,12 @@ function CallDetails(props: { call: WebMcpCall }): JSX.Element {
         <div class={panelStyles.pmSectionBody}>
           <strong class={panelStyles.pmMono}>{props.call.name}</strong>
           <span class={panelStyles.pmRowDetail}>
-            {callSources[props.call.source].label} ·{" "}
+            {callSources[props.call.source].label} ·{' '}
             <time dateTime={new Date(props.call.timestamp).toISOString()}>
               {new Date(props.call.timestamp).toLocaleTimeString()}
             </time>
           </span>
-          <Show when={props.call.status === "succeeded" && props.call.resultReason}>
+          <Show when={props.call.status === 'succeeded' && props.call.resultReason}>
             {(reason) => (
               <p class={panelStyles.pmCallReason}>
                 <strong>Reason</strong> {reason()}
@@ -131,17 +131,17 @@ function CallDetails(props: { call: WebMcpCall }): JSX.Element {
       <Payload label="Input" value={props.call.input} />
       {outcome()}
     </>
-  );
+  )
 }
 
 function CallHistory(props: { recorder: Recorder; calls: ReadonlyMap<number, WebMcpCall> }) {
-  const [selectedId, setSelectedId] = createSignal<number | null>(null);
-  const ids = createMemo(() => Array.from(props.calls.keys()).reverse());
+  const [selectedId, setSelectedId] = createSignal<number | null>(null)
+  const ids = createMemo(() => Array.from(props.calls.keys()).reverse())
   const selected = () => {
-    const id = selectedId();
-    const chosen = id === null ? undefined : props.calls.get(id);
-    return chosen ?? (ids()[0] === undefined ? undefined : props.calls.get(ids()[0]!));
-  };
+    const id = selectedId()
+    const chosen = id === null ? undefined : props.calls.get(id)
+    return chosen ?? (ids()[0] === undefined ? undefined : props.calls.get(ids()[0]!))
+  }
 
   return (
     <ResizableSplit label="WebMCP call list width">
@@ -154,8 +154,8 @@ function CallHistory(props: { recorder: Recorder; calls: ReadonlyMap<number, Web
             class={panelStyles.pmButton}
             disabled={props.calls.size === 0}
             onClick={() => {
-              setSelectedId(null);
-              props.recorder.clearCalls();
+              setSelectedId(null)
+              props.recorder.clearCalls()
             }}
             type="button"
           >
@@ -191,7 +191,7 @@ function CallHistory(props: { recorder: Recorder; calls: ReadonlyMap<number, Web
                             class={panelStyles.pmRowDetail}
                             title={callSources[call().source].label}
                           >
-                            {callSources[call().source].short} ·{" "}
+                            {callSources[call().source].short} ·{' '}
                             {new Date(call().timestamp).toLocaleTimeString()}
                           </span>
                         </span>
@@ -223,7 +223,7 @@ function CallHistory(props: { recorder: Recorder; calls: ReadonlyMap<number, Web
         </Show>
       </div>
     </ResizableSplit>
-  );
+  )
 }
 
 function ToolList(props: { tools: readonly WebMcpToolMetadata[] }): JSX.Element {
@@ -238,31 +238,31 @@ function ToolList(props: { tools: readonly WebMcpToolMetadata[] }): JSX.Element 
         )}
       </For>
     </ul>
-  );
+  )
 }
 
 function AvailableTools(props: { recorder: Recorder }): JSX.Element {
-  const [nativeTools, setNativeTools] = createSignal(props.recorder.tools());
-  const [chrome, setChrome] = createSignal(props.recorder.chromeTools());
-  onCleanup(props.recorder.tools.subscribe(() => setNativeTools(props.recorder.tools())));
-  onCleanup(props.recorder.chromeTools.subscribe(() => setChrome(props.recorder.chromeTools())));
+  const [nativeTools, setNativeTools] = createSignal(props.recorder.tools())
+  const [chrome, setChrome] = createSignal(props.recorder.chromeTools())
+  onCleanup(props.recorder.tools.subscribe(() => setNativeTools(props.recorder.tools())))
+  onCleanup(props.recorder.chromeTools.subscribe(() => setChrome(props.recorder.chromeTools())))
   const chromeState = () => {
-    const exposure = chrome();
-    if (!exposure) return { label: "Not installed", tone: undefined };
-    if (exposure.discoveredAt === null) return { label: "Waiting for discovery", tone: "yellow" };
+    const exposure = chrome()
+    if (!exposure) return { label: 'Not installed', tone: undefined }
+    if (exposure.discoveredAt === null) return { label: 'Waiting for discovery', tone: 'yellow' }
     return {
       label: `Discovered ${new Date(exposure.discoveredAt).toLocaleTimeString()}`,
-      tone: "green",
-    };
-  };
+      tone: 'green'
+    }
+  }
 
   return (
     <div class={panelStyles.pmPane}>
       <section aria-label="Native WebMCP tools" class={panelStyles.pmSection}>
         <div class={panelStyles.pmDetailHeading}>
           <span class={panelStyles.pmSectionTitle}>Native WebMCP</span>
-          <Badge tone={props.recorder.isSupported ? "green" : undefined}>
-            {props.recorder.isSupported ? "Available" : "Unavailable"}
+          <Badge tone={props.recorder.isSupported ? 'green' : undefined}>
+            {props.recorder.isSupported ? 'Available' : 'Unavailable'}
           </Badge>
         </div>
         <Show
@@ -270,8 +270,8 @@ function AvailableTools(props: { recorder: Recorder }): JSX.Element {
           fallback={
             <p class={panelStyles.pmSectionNote}>
               {props.recorder.isSupported
-                ? "No WebMCP tools registered through this inspector."
-                : "Native WebMCP is unavailable in this document, so no tools are registered with the browser."}
+                ? 'No WebMCP tools registered through this inspector.'
+                : 'Native WebMCP is unavailable in this document, so no tools are registered with the browser.'}
             </p>
           }
         >
@@ -305,20 +305,20 @@ function AvailableTools(props: { recorder: Recorder }): JSX.Element {
         </Show>
       </section>
     </div>
-  );
+  )
 }
 
 function WebMcpView(props: { recorder: Recorder }): JSX.Element {
-  const { recorder } = props;
-  const [view, setView] = createSignal<"calls" | "tools">("calls");
-  const [calls, setCalls] = createSignal(recorder.calls());
-  const [toolCount, setToolCount] = createSignal(0);
+  const { recorder } = props
+  const [view, setView] = createSignal<'calls' | 'tools'>('calls')
+  const [calls, setCalls] = createSignal(recorder.calls())
+  const [toolCount, setToolCount] = createSignal(0)
   const countTools = () =>
-    setToolCount(recorder.tools().length + (recorder.chromeTools()?.tools.length ?? 0));
-  countTools();
-  onCleanup(recorder.calls.subscribe(() => setCalls(recorder.calls())));
-  onCleanup(recorder.tools.subscribe(countTools));
-  onCleanup(recorder.chromeTools.subscribe(countTools));
+    setToolCount(recorder.tools().length + (recorder.chromeTools()?.tools.length ?? 0))
+  countTools()
+  onCleanup(recorder.calls.subscribe(() => setCalls(recorder.calls())))
+  onCleanup(recorder.tools.subscribe(countTools))
+  onCleanup(recorder.chromeTools.subscribe(countTools))
 
   return (
     <div class={panelStyles.pmWebMcpLayout}>
@@ -327,39 +327,39 @@ function WebMcpView(props: { recorder: Recorder }): JSX.Element {
           label="WebMCP view"
           onChange={setView}
           options={[
-            { value: "calls", label: `Call history (${calls().size})` },
-            { value: "tools", label: `Available tools (${toolCount()})` },
+            { value: 'calls', label: `Call history (${calls().size})` },
+            { value: 'tools', label: `Available tools (${toolCount()})` }
           ]}
           value={view()}
         />
       </div>
-      <Show when={view() === "calls"} fallback={<AvailableTools recorder={recorder} />}>
+      <Show when={view() === 'calls'} fallback={<AvailableTools recorder={recorder} />}>
         <CallHistory calls={calls()} recorder={recorder} />
       </Show>
     </div>
-  );
+  )
 }
 
 export function createProseMirrorWebMcpInspector(options: WebMcpInspectorOptions = {}) {
-  const recorder = createWebMcpRecorder(options);
-  const { isSupported, registerTool, traceChromeToolCall, exposeChromeTools, dispose } = recorder;
+  const recorder = createWebMcpRecorder(options)
+  const { isSupported, registerTool, traceChromeToolCall, exposeChromeTools, dispose } = recorder
   const extension: DevtoolsExtension = {
-    id: "webmcp",
+    id: 'webmcp',
     panels: [
       {
-        id: "webmcp",
-        title: "WebMCP",
+        id: 'webmcp',
+        title: 'WebMCP',
         requiresInstance: false,
-        mount: (container) => render(() => <WebMcpView recorder={recorder} />, container),
-      },
-    ],
-  };
+        mount: (container) => render(() => <WebMcpView recorder={recorder} />, container)
+      }
+    ]
+  }
   return {
     extension,
     isSupported,
     registerTool,
     traceChromeToolCall,
     exposeChromeTools,
-    dispose,
-  };
+    dispose
+  }
 }

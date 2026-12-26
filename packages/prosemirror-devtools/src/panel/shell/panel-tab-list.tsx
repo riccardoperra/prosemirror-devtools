@@ -1,47 +1,46 @@
-import { createEffect, createMemo, For, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, For, onCleanup, Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../styles";
-
-import { useTabList } from "../hooks/use-tab-list";
-import { usePanelMeta, usePanelNavigation } from "../panel-provider";
-import type { ResolvedPanelGroup } from "../panel-registry";
-import { useActiveInstance } from "../store/selectors";
+import { useTabList } from '../hooks/use-tab-list'
+import { usePanelMeta, usePanelNavigation } from '../panel-provider'
+import type { ResolvedPanelGroup } from '../panel-registry'
+import { useActiveInstance } from '../store/selectors'
+import { cx, panelStyles } from '../styles'
 
 export function PanelTabList(): JSX.Element {
-  const navigation = usePanelNavigation();
-  const meta = usePanelMeta();
-  const activeInstance = useActiveInstance();
-  const transactionCount = (): number => activeInstance()?.transactions.length ?? 0;
+  const navigation = usePanelNavigation()
+  const meta = usePanelMeta()
+  const activeInstance = useActiveInstance()
+  const transactionCount = (): number => activeInstance()?.transactions.length ?? 0
   const activeGroup = createMemo(() =>
     navigation
       .groups()
-      .find(({ panels }) => panels.some(({ id }) => id === navigation.activePanel())),
-  );
-  const lastPanelByGroup = new Map<string, string>();
+      .find(({ panels }) => panels.some(({ id }) => id === navigation.activePanel()))
+  )
+  const lastPanelByGroup = new Map<string, string>()
   createEffect(() => {
-    const group = activeGroup();
-    if (group) lastPanelByGroup.set(group.id, navigation.activePanel());
-  });
+    const group = activeGroup()
+    if (group) lastPanelByGroup.set(group.id, navigation.activePanel())
+  })
   const selectGroup = (groupId: string): void => {
-    const group = navigation.groups().find(({ id }) => id === groupId);
-    if (!group) return;
-    const remembered = group.panels.find(({ id }) => id === lastPanelByGroup.get(groupId));
-    navigation.selectPanel((remembered ?? group.panels[0]).id);
-  };
+    const group = navigation.groups().find(({ id }) => id === groupId)
+    if (!group) return
+    const remembered = group.panels.find(({ id }) => id === lastPanelByGroup.get(groupId))
+    navigation.selectPanel((remembered ?? group.panels[0]).id)
+  }
   const groupTabs = useTabList({
-    activeId: () => activeGroup()?.id ?? "",
+    activeId: () => activeGroup()?.id ?? '',
     onSelect: selectGroup,
-    tabs: navigation.groups,
-  });
+    tabs: navigation.groups
+  })
   const viewTabs = useTabList({
     activeId: navigation.activePanel,
     onSelect: navigation.selectPanel,
-    tabs: () => activeGroup()?.panels ?? [],
-  });
+    tabs: () => activeGroup()?.panels ?? []
+  })
   const groupWithViews = (): ResolvedPanelGroup | undefined => {
-    const group = activeGroup();
-    return group && group.panels.length > 1 ? group : undefined;
-  };
+    const group = activeGroup()
+    return group && group.panels.length > 1 ? group : undefined
+  }
 
   return (
     <>
@@ -54,8 +53,8 @@ export function PanelTabList(): JSX.Element {
       >
         <For each={navigation.groups()}>
           {(group) => {
-            onCleanup(() => groupTabs.registerTab(group.id, null));
-            const selected = (): boolean => activeGroup()?.id === group.id;
+            onCleanup(() => groupTabs.registerTab(group.id, null))
+            const selected = (): boolean => activeGroup()?.id === group.id
             return (
               <button
                 aria-controls={meta.tabPanelId}
@@ -74,11 +73,11 @@ export function PanelTabList(): JSX.Element {
                 type="button"
               >
                 {group.title}
-                <Show when={group.panels.some(({ badge }) => badge === "transactions")}>
+                <Show when={group.panels.some(({ badge }) => badge === 'transactions')}>
                   <span class={panelStyles.pmTabCount}>{transactionCount()}</span>
                 </Show>
               </button>
-            );
+            )
           }}
         </For>
       </nav>
@@ -93,8 +92,8 @@ export function PanelTabList(): JSX.Element {
           >
             <For each={group().panels}>
               {(item) => {
-                onCleanup(() => viewTabs.registerTab(item.id, null));
-                const selected = (): boolean => navigation.activePanel() === item.id;
+                onCleanup(() => viewTabs.registerTab(item.id, null))
+                const selected = (): boolean => navigation.activePanel() === item.id
                 return (
                   <button
                     aria-controls={meta.tabPanelId}
@@ -109,12 +108,12 @@ export function PanelTabList(): JSX.Element {
                   >
                     {item.title}
                   </button>
-                );
+                )
               }}
             </For>
           </div>
         )}
       </Show>
     </>
-  );
+  )
 }

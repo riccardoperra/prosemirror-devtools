@@ -1,26 +1,25 @@
-import { createMemo, For, type JSX } from "solid-js";
+import { createMemo, For, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../../styles";
-
-import type { TransactionRecord } from "../../../../core/types";
-import { Badge } from "../../../ui/badge";
-import { PluginTimelineChart } from "./chart";
-import { PluginTimelineLaneRail } from "./lane-rail";
-import { buildPluginTimelineModel } from "./model";
+import type { TransactionRecord } from '../../../../core/types'
+import { panelStyles } from '../../../styles'
+import { Badge } from '../../../ui/badge'
+import { PluginTimelineChart } from './chart'
+import { PluginTimelineLaneRail } from './lane-rail'
+import { buildPluginTimelineModel } from './model'
 
 const legendItems = [
-  ["state", "State hooks"],
-  ["transaction", "Transaction hooks"],
-  ["view", "View hooks"],
-  ["props", "Other props"],
-] as const;
+  ['state', 'State hooks'],
+  ['transaction', 'Transaction hooks'],
+  ['view', 'View hooks'],
+  ['props', 'Other props']
+] as const
 
 export interface PluginTimingTimelineProps {
-  record: TransactionRecord;
+  record: TransactionRecord
 }
 
 export function PluginTimingTimeline(props: PluginTimingTimelineProps): JSX.Element {
-  const model = createMemo(() => buildPluginTimelineModel(props.record));
+  const model = createMemo(() => buildPluginTimelineModel(props.record))
 
   return (
     <section aria-label="Ordered synchronous plugin timeline" class={panelStyles.pmPluginTimeline}>
@@ -42,7 +41,7 @@ export function PluginTimingTimeline(props: PluginTimingTimelineProps): JSX.Elem
         </For>
         <span>
           <i data-kind="minimum" />
-          {"<0.01 ms shown at 2 px"}
+          {'<0.01 ms shown at 2 px'}
         </span>
         <span class={panelStyles.pmTimelineScrollCue}>Scroll time →</span>
       </div>
@@ -58,5 +57,5 @@ export function PluginTimingTimeline(props: PluginTimingTimelineProps): JSX.Elem
         </div>
       </div>
     </section>
-  );
+  )
 }

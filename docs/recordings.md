@@ -10,15 +10,15 @@ Create the client from the application's devtools store. Discover the exact edit
 then export that target.
 
 ```ts
-import { exportProseMirrorRecording } from "prosemirror-inspector/recordings";
+import { exportProseMirrorRecording } from 'prosemirror-inspector/recordings'
 
 const recording = exportProseMirrorRecording({
   client,
   target,
   transactionIds: [1, 2],
-  versions: { app: "your-build-id", inspectionProtocol: "1" },
-});
-const json = JSON.stringify(recording);
+  versions: { app: 'your-build-id', inspectionProtocol: '1' }
+})
+const json = JSON.stringify(recording)
 ```
 
 By default the exporter selects the latest 25 dispatch IDs. It includes explicit unavailable
@@ -35,14 +35,14 @@ mean that the editor had no data. Application, editor, and provider versions can
 ```ts
 import {
   parseProseMirrorRecording,
-  createProseMirrorRecordingClient,
-} from "prosemirror-inspector/recordings";
+  createProseMirrorRecordingClient
+} from 'prosemirror-inspector/recordings'
 
-const recording = parseProseMirrorRecording(json);
-const offline = createProseMirrorRecordingClient(recording);
-const target = offline.listEditors()[0]?.target;
+const recording = parseProseMirrorRecording(json)
+const offline = createProseMirrorRecordingClient(recording)
+const target = offline.listEditors()[0]?.target
 if (target) {
-  const result = offline.query({ target, query: { kind: "document" } });
+  const result = offline.query({ target, query: { kind: 'document' } })
 }
 ```
 
@@ -58,11 +58,11 @@ in results and in the separate viewer.
 ## Mount the recording viewer
 
 ```ts
-import { mountProseMirrorRecordingInspector } from "prosemirror-inspector/recordings-panel";
+import { mountProseMirrorRecordingInspector } from 'prosemirror-inspector/recordings-panel'
 
-const viewer = mountProseMirrorRecordingInspector(container, { recording, theme: "light" });
-viewer.update({ recording: anotherRecording, theme: "dark" });
-viewer.unmount();
+const viewer = mountProseMirrorRecordingInspector(container, { recording, theme: 'light' })
+viewer.update({ recording: anotherRecording, theme: 'dark' })
+viewer.unmount()
 ```
 
 The mount uses the common Solid renderer and is inactive outside development. It reads recorded

@@ -1,263 +1,263 @@
-import { useEffect, useRef, useState } from "react";
-import { createDiagnosticDemoPlugin } from "@prosemirror-devtools/demo-kit";
-import { baseKeymap, setBlockType, toggleMark, wrapIn } from "prosemirror-commands";
-import { history, redo, undo } from "prosemirror-history";
-import { keymap } from "prosemirror-keymap";
-import { Schema, type MarkType, type NodeType } from "prosemirror-model";
-import { schema as basicSchema } from "prosemirror-schema-basic";
-import { addListNodes, wrapInList } from "prosemirror-schema-list";
-import { EditorState, Plugin, PluginKey, type Command, type Transaction } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
+import { createDiagnosticDemoPlugin } from '@prosemirror-devtools/demo-kit'
+import { baseKeymap, setBlockType, toggleMark, wrapIn } from 'prosemirror-commands'
+import { history, redo, undo } from 'prosemirror-history'
 import {
   attachProseMirrorDevtools,
   createProseMirrorDevtoolsDiagnostics,
   instrumentProseMirrorPlugins,
   prosemirrorDevtoolsStore,
-  type DevtoolsDiagnosticsController,
-} from "prosemirror-inspector";
+  type DevtoolsDiagnosticsController
+} from 'prosemirror-inspector'
+import { keymap } from 'prosemirror-keymap'
+import { Schema, type MarkType, type NodeType } from 'prosemirror-model'
+import { schema as basicSchema } from 'prosemirror-schema-basic'
+import { addListNodes, wrapInList } from 'prosemirror-schema-list'
+import { EditorState, Plugin, PluginKey, type Command, type Transaction } from 'prosemirror-state'
+import { EditorView } from 'prosemirror-view'
+import { useEffect, useRef, useState } from 'react'
 
 const editorSchema = new Schema({
-  nodes: addListNodes(basicSchema.spec.nodes, "paragraph block*", "block"),
-  marks: basicSchema.spec.marks,
-});
+  nodes: addListNodes(basicSchema.spec.nodes, 'paragraph block*', 'block'),
+  marks: basicSchema.spec.marks
+})
 
 function requireNodeType(name: string): NodeType {
-  const type = editorSchema.nodes[name];
+  const type = editorSchema.nodes[name]
   if (!type) {
-    throw new Error(`The demo schema is missing the "${name}" node`);
+    throw new Error(`The demo schema is missing the "${name}" node`)
   }
-  return type;
+  return type
 }
 
 function requireMarkType(name: string): MarkType {
-  const type = editorSchema.marks[name];
+  const type = editorSchema.marks[name]
   if (!type) {
-    throw new Error(`The demo schema is missing the "${name}" mark`);
+    throw new Error(`The demo schema is missing the "${name}" mark`)
   }
-  return type;
+  return type
 }
 
 const nodeTypes = {
-  blockquote: requireNodeType("blockquote"),
-  bulletList: requireNodeType("bullet_list"),
-  heading: requireNodeType("heading"),
-  orderedList: requireNodeType("ordered_list"),
-  paragraph: requireNodeType("paragraph"),
-};
+  blockquote: requireNodeType('blockquote'),
+  bulletList: requireNodeType('bullet_list'),
+  heading: requireNodeType('heading'),
+  orderedList: requireNodeType('ordered_list'),
+  paragraph: requireNodeType('paragraph')
+}
 
 const markTypes = {
-  em: requireMarkType("em"),
-  strong: requireMarkType("strong"),
-};
+  em: requireMarkType('em'),
+  strong: requireMarkType('strong')
+}
 
 type ProseMirrorEditorProps = {
-  customDispatch?: boolean;
-  instanceId: string;
-  label: string;
-  latencyEnabled: boolean;
-};
+  customDispatch?: boolean
+  instanceId: string
+  label: string
+  latencyEnabled: boolean
+}
 
 type EditorStats = {
-  characters: number;
-  words: number;
-  selection: string;
-  transactions: number;
-};
+  characters: number
+  words: number
+  selection: string
+  transactions: number
+}
 
 const initialStats: EditorStats = {
   characters: 0,
   words: 0,
-  selection: "1",
-  transactions: 0,
-};
+  selection: '1',
+  transactions: 0
+}
 
 function createInitialDocument() {
   return editorSchema.nodeFromJSON({
-    type: "doc",
+    type: 'doc',
     content: [
       {
-        type: "heading",
+        type: 'heading',
         attrs: { level: 2 },
-        content: [{ type: "text", text: "Editor playground" }],
+        content: [{ type: 'text', text: 'Editor playground' }]
       },
       {
-        type: "paragraph",
+        type: 'paragraph',
         content: [
-          { type: "text", text: "Edit this document to inspect state, plugins, " },
+          { type: 'text', text: 'Edit this document to inspect state, plugins, ' },
           {
-            type: "text",
-            marks: [{ type: "strong" }],
-            text: "transactions",
+            type: 'text',
+            marks: [{ type: 'strong' }],
+            text: 'transactions'
           },
-          { type: "text", text: ", and timings." },
-        ],
+          { type: 'text', text: ', and timings.' }
+        ]
       },
       {
-        type: "bullet_list",
+        type: 'bullet_list',
         content: [
           {
-            type: "list_item",
+            type: 'list_item',
             content: [
               {
-                type: "paragraph",
-                content: [{ type: "text", text: "Formatting and history" }],
-              },
-            ],
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Formatting and history' }]
+              }
+            ]
           },
           {
-            type: "list_item",
+            type: 'list_item',
             content: [
               {
-                type: "paragraph",
-                content: [{ type: "text", text: "Word count and slow-apply plugins" }],
-              },
-            ],
-          },
-        ],
-      },
-    ],
-  });
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Word count and slow-apply plugins' }]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  })
 }
 
 function spinFor(milliseconds: number) {
-  const startedAt = performance.now();
-  let checksum = 0;
+  const startedAt = performance.now()
+  let checksum = 0
 
   while (performance.now() - startedAt < milliseconds) {
-    checksum = (checksum * 31 + 17) % 65_521;
+    checksum = (checksum * 31 + 17) % 65_521
   }
 
-  return checksum;
+  return checksum
 }
 
 function createPlugins(
   instanceId: string,
   latencyEnabled: { current: boolean },
   onUpdate: (stats: EditorStats) => void,
-  diagnostics: DevtoolsDiagnosticsController,
+  diagnostics: DevtoolsDiagnosticsController
 ) {
   const slowPlugin = new Plugin<{
-    enabled: boolean;
-    lastDurationMs: number;
-    transactions: number;
+    enabled: boolean
+    lastDurationMs: number
+    transactions: number
   }>({
     key: new PluginKey(`demo-latency-${instanceId}`),
     state: {
       init: () => ({ enabled: false, lastDurationMs: 0, transactions: 0 }),
       apply: (_transaction, value) => {
-        const enabled = latencyEnabled.current;
-        const duration = enabled ? 5.5 + (value.transactions % 4) * 0.7 : 0;
+        const enabled = latencyEnabled.current
+        const duration = enabled ? 5.5 + (value.transactions % 4) * 0.7 : 0
 
         if (enabled) {
           // The changing duration makes the timing chart easier to read while
           // keeping the demo responsive.
-          spinFor(duration);
+          spinFor(duration)
         }
 
         return {
           enabled,
           lastDurationMs: duration,
-          transactions: value.transactions + 1,
-        };
-      },
-    },
-  });
+          transactions: value.transactions + 1
+        }
+      }
+    }
+  })
 
-  const statsPluginKey = new PluginKey<EditorStats>(`demo-word-count-${instanceId}`);
+  const statsPluginKey = new PluginKey<EditorStats>(`demo-word-count-${instanceId}`)
   const statsPlugin = new Plugin<EditorStats>({
     key: statsPluginKey,
     state: {
       init: (_config, state) => readEditorStats(state, 0),
       apply: (_transaction, value, _oldState, newState) =>
-        readEditorStats(newState, value.transactions + 1),
+        readEditorStats(newState, value.transactions + 1)
     },
     view: () => ({
       update: (view) => {
-        const stats = statsPluginKey.getState(view.state);
+        const stats = statsPluginKey.getState(view.state)
         if (stats) {
-          onUpdate(stats);
+          onUpdate(stats)
         }
-      },
-    }),
-  });
+      }
+    })
+  })
 
   const rawPlugins = [
     history(),
     keymap({
-      "Mod-z": undo,
-      "Mod-y": redo,
-      "Mod-Shift-z": redo,
-      "Mod-b": toggleMark(markTypes.strong),
-      "Mod-i": toggleMark(markTypes.em),
+      'Mod-z': undo,
+      'Mod-y': redo,
+      'Mod-Shift-z': redo,
+      'Mod-b': toggleMark(markTypes.strong),
+      'Mod-i': toggleMark(markTypes.em)
     }),
     keymap(baseKeymap),
     slowPlugin,
     statsPlugin,
-    createDiagnosticDemoPlugin(),
-  ];
+    createDiagnosticDemoPlugin()
+  ]
 
   return instrumentProseMirrorPlugins(rawPlugins, {
     instanceId,
     store: prosemirrorDevtoolsStore,
-    diagnostics,
-  });
+    diagnostics
+  })
 }
 
 function readEditorStats(state: EditorState, transactions: number): EditorStats {
-  const text = state.doc.textBetween(0, state.doc.content.size, " ").trim();
-  const { from, to } = state.selection;
+  const text = state.doc.textBetween(0, state.doc.content.size, ' ').trim()
+  const { from, to } = state.selection
 
   return {
     characters: text.length,
     words: text.length === 0 ? 0 : text.split(/\s+/u).length,
     selection: from === to ? String(from) : `${from}–${to}`,
-    transactions,
-  };
+    transactions
+  }
 }
 
 function disposeRegistration(registration: unknown) {
-  if (typeof registration === "function") {
-    registration();
-    return;
+  if (typeof registration === 'function') {
+    registration()
+    return
   }
 
-  if (typeof registration !== "object" || registration === null) {
-    return;
+  if (typeof registration !== 'object' || registration === null) {
+    return
   }
 
-  for (const method of ["detach", "dispose", "destroy", "unregister"] as const) {
-    const candidate = Reflect.get(registration, method);
-    if (typeof candidate === "function") {
-      candidate.call(registration);
-      return;
+  for (const method of ['detach', 'dispose', 'destroy', 'unregister'] as const) {
+    const candidate = Reflect.get(registration, method)
+    if (typeof candidate === 'function') {
+      candidate.call(registration)
+      return
     }
   }
 }
 
-function isMarkActive(view: EditorView, markName: "strong" | "em") {
-  const { state } = view;
-  const marks = state.storedMarks ?? state.selection.$from.marks();
-  return markTypes[markName].isInSet(marks) !== undefined;
+function isMarkActive(view: EditorView, markName: 'strong' | 'em') {
+  const { state } = view
+  const marks = state.storedMarks ?? state.selection.$from.marks()
+  return markTypes[markName].isInSet(marks) !== undefined
 }
 
-function isBlockActive(view: EditorView, block: "paragraph" | "heading") {
-  const { $from } = view.state.selection;
+function isBlockActive(view: EditorView, block: 'paragraph' | 'heading') {
+  const { $from } = view.state.selection
 
-  if (block === "heading") {
-    return $from.parent.type === nodeTypes.heading && $from.parent.attrs.level === 2;
+  if (block === 'heading') {
+    return $from.parent.type === nodeTypes.heading && $from.parent.attrs.level === 2
   }
 
-  return $from.parent.type === nodeTypes.paragraph;
+  return $from.parent.type === nodeTypes.paragraph
 }
 
 type ToolbarButtonProps = {
-  active?: boolean;
-  command: Command;
-  disabled?: boolean;
-  label: string;
-  onRun: (command: Command, name: string) => void;
-  shortcut?: string;
-};
+  active?: boolean
+  command: Command
+  disabled?: boolean
+  label: string
+  onRun: (command: Command, name: string) => void
+  shortcut?: string
+}
 
 function ToolbarButton({
   active,
@@ -265,7 +265,7 @@ function ToolbarButton({
   disabled = false,
   label,
   onRun,
-  shortcut,
+  shortcut
 }: ToolbarButtonProps) {
   return (
     <button
@@ -275,62 +275,62 @@ function ToolbarButton({
       disabled={disabled}
       onClick={() => onRun(command, label)}
       onMouseDown={(event) => {
-        event.preventDefault();
+        event.preventDefault()
       }}
       title={shortcut ? `${label} (${shortcut})` : label}
       type="button"
     >
       {label}
     </button>
-  );
+  )
 }
 
 export function ProseMirrorEditor({
   customDispatch = false,
   instanceId,
   label,
-  latencyEnabled,
+  latencyEnabled
 }: ProseMirrorEditorProps) {
-  const editorHostRef = useRef<HTMLDivElement>(null);
-  const latencyEnabledRef = useRef(latencyEnabled);
-  const diagnosticsRef = useRef<DevtoolsDiagnosticsController | null>(null);
-  const [editorView, setEditorView] = useState<EditorView | null>(null);
-  const [stats, setStats] = useState<EditorStats>(initialStats);
+  const editorHostRef = useRef<HTMLDivElement>(null)
+  const latencyEnabledRef = useRef(latencyEnabled)
+  const diagnosticsRef = useRef<DevtoolsDiagnosticsController | null>(null)
+  const [editorView, setEditorView] = useState<EditorView | null>(null)
+  const [stats, setStats] = useState<EditorStats>(initialStats)
 
-  latencyEnabledRef.current = latencyEnabled;
+  latencyEnabledRef.current = latencyEnabled
 
   useEffect(() => {
-    const host = editorHostRef.current;
+    const host = editorHostRef.current
     if (!host) {
-      return;
+      return
     }
 
-    const diagnostics = createProseMirrorDevtoolsDiagnostics();
-    diagnosticsRef.current = diagnostics;
+    const diagnostics = createProseMirrorDevtoolsDiagnostics()
+    diagnosticsRef.current = diagnostics
     const state = EditorState.create({
       schema: editorSchema,
       doc: createInitialDocument(),
-      plugins: createPlugins(instanceId, latencyEnabledRef, setStats, diagnostics),
-    });
+      plugins: createPlugins(instanceId, latencyEnabledRef, setStats, diagnostics)
+    })
 
     const view = new EditorView(host, {
       state,
       ...(customDispatch
         ? {
             dispatchTransaction(this: EditorView, transaction: Transaction) {
-              const applied = this.state.applyTransaction(transaction);
-              this.updateState(applied.state);
-            },
+              const applied = this.state.applyTransaction(transaction)
+              this.updateState(applied.state)
+            }
           }
         : {}),
       attributes: {
-        "aria-label": `${label} rich text editor`,
-        "aria-multiline": "true",
-        "data-editor-instance": instanceId,
-        role: "textbox",
-        spellcheck: "true",
-      },
-    });
+        'aria-label': `${label} rich text editor`,
+        'aria-multiline': 'true',
+        'data-editor-instance': instanceId,
+        role: 'textbox',
+        spellcheck: 'true'
+      }
+    })
 
     const registration: unknown = attachProseMirrorDevtools({
       id: instanceId,
@@ -338,58 +338,58 @@ export function ProseMirrorEditor({
       view,
       store: prosemirrorDevtoolsStore,
       performanceExtension: true,
-      diagnostics,
-    });
+      diagnostics
+    })
 
-    setEditorView(view);
-    setStats(readEditorStats(view.state, 0));
+    setEditorView(view)
+    setStats(readEditorStats(view.state, 0))
 
     return () => {
-      disposeRegistration(registration);
-      view.destroy();
-      diagnostics.dispose();
-      diagnosticsRef.current = null;
-      setEditorView(null);
-    };
-  }, [customDispatch, instanceId, label]);
+      disposeRegistration(registration)
+      view.destroy()
+      diagnostics.dispose()
+      diagnosticsRef.current = null
+      setEditorView(null)
+    }
+  }, [customDispatch, instanceId, label])
 
   const run = (command: Command, name: string) => {
     if (!editorView) {
-      return;
+      return
     }
 
-    const invoke = () => command(editorView.state, editorView.dispatch, editorView);
+    const invoke = () => command(editorView.state, editorView.dispatch, editorView)
     const result = diagnosticsRef.current
       ? diagnosticsRef.current.traceCommand(name, invoke)
-      : invoke();
+      : invoke()
     if (result) {
-      editorView.focus();
+      editorView.focus()
     }
-  };
+  }
 
-  const canRun = (command: Command) => (editorView ? command(editorView.state) : false);
+  const canRun = (command: Command) => (editorView ? command(editorView.state) : false)
 
-  const paragraph = setBlockType(nodeTypes.paragraph);
-  const heading = setBlockType(nodeTypes.heading, { level: 2 });
-  const bold = toggleMark(markTypes.strong);
-  const italic = toggleMark(markTypes.em);
-  const bulletList = wrapInList(nodeTypes.bulletList);
-  const orderedList = wrapInList(nodeTypes.orderedList);
-  const quote = wrapIn(nodeTypes.blockquote);
+  const paragraph = setBlockType(nodeTypes.paragraph)
+  const heading = setBlockType(nodeTypes.heading, { level: 2 })
+  const bold = toggleMark(markTypes.strong)
+  const italic = toggleMark(markTypes.em)
+  const bulletList = wrapInList(nodeTypes.bulletList)
+  const orderedList = wrapInList(nodeTypes.orderedList)
+  const quote = wrapIn(nodeTypes.blockquote)
 
   return (
     <article className="editor-card">
       <div className="editor-toolbar" role="toolbar" aria-label={`${label} formatting`}>
         <div className="editor-toolbar__group">
           <ToolbarButton
-            active={editorView ? isBlockActive(editorView, "paragraph") : false}
+            active={editorView ? isBlockActive(editorView, 'paragraph') : false}
             command={paragraph}
             disabled={!canRun(paragraph)}
             label="P"
             onRun={run}
           />
           <ToolbarButton
-            active={editorView ? isBlockActive(editorView, "heading") : false}
+            active={editorView ? isBlockActive(editorView, 'heading') : false}
             command={heading}
             disabled={!canRun(heading)}
             label="H2"
@@ -399,7 +399,7 @@ export function ProseMirrorEditor({
         <div className="editor-toolbar__divider" />
         <div className="editor-toolbar__group">
           <ToolbarButton
-            active={editorView ? isMarkActive(editorView, "strong") : false}
+            active={editorView ? isMarkActive(editorView, 'strong') : false}
             command={bold}
             disabled={!canRun(bold)}
             label="B"
@@ -407,7 +407,7 @@ export function ProseMirrorEditor({
             shortcut="⌘B"
           />
           <ToolbarButton
-            active={editorView ? isMarkActive(editorView, "em") : false}
+            active={editorView ? isMarkActive(editorView, 'em') : false}
             command={italic}
             disabled={!canRun(italic)}
             label="I"
@@ -467,5 +467,5 @@ export function ProseMirrorEditor({
         </span>
       </footer>
     </article>
-  );
+  )
 }

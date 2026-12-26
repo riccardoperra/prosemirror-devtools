@@ -1,34 +1,33 @@
-import type { Node as ProseMirrorNode } from "prosemirror-model";
-import { createMemo, createSignal, For, Index, Show, type JSX } from "solid-js";
+import type { Node as ProseMirrorNode } from 'prosemirror-model'
+import { createMemo, createSignal, For, Index, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../styles";
-
-import type { NodeTarget } from "../inspector/node-picker";
-import { getDocumentNodeRange, previewText } from "./document-tree";
+import { panelStyles } from '../../styles'
+import type { NodeTarget } from '../inspector/node-picker'
+import { getDocumentNodeRange, previewText } from './document-tree'
 
 type BoxesModel = Readonly<{
-  isInspected: (pos: number, isRoot: boolean) => boolean;
+  isInspected: (pos: number, isRoot: boolean) => boolean
   /** Whether the inspected node lies inside the node at `pos`, so its box opens to show it. */
-  holdsInspected: (node: ProseMirrorNode, pos: number) => boolean;
-  select: (node: ProseMirrorNode, pos: number) => void;
-  reveal: (pos: number) => void;
-  hover: (target: NodeTarget | null) => void;
-}>;
+  holdsInspected: (node: ProseMirrorNode, pos: number) => boolean
+  select: (node: ProseMirrorNode, pos: number) => void
+  reveal: (pos: number) => void
+  hover: (target: NodeTarget | null) => void
+}>
 
-type PositionedNode = Readonly<{ node: ProseMirrorNode; pos: number }>;
+type PositionedNode = Readonly<{ node: ProseMirrorNode; pos: number }>
 
 export function nodeHue(name: string): number {
-  let hash = 0;
+  let hash = 0
   for (let index = 0; index < name.length; index++) {
-    hash = (hash * 31 + name.charCodeAt(index)) % 360;
+    hash = (hash * 31 + name.charCodeAt(index)) % 360
   }
-  return hash;
+  return hash
 }
 
 function childrenOf(node: ProseMirrorNode, contentStart: number): PositionedNode[] {
-  const result: PositionedNode[] = [];
-  node.forEach((child, offset) => result.push({ node: child, pos: contentStart + offset }));
-  return result;
+  const result: PositionedNode[] = []
+  node.forEach((child, offset) => result.push({ node: child, pos: contentStart + offset }))
+  return result
 }
 
 function NodeRange(props: { from: number; to: number }): JSX.Element {
@@ -39,19 +38,19 @@ function NodeRange(props: { from: number; to: number }): JSX.Element {
     >
       {props.from}–{props.to}
     </span>
-  );
+  )
 }
 
 function Chip(props: { node: ProseMirrorNode; pos: number; model: BoxesModel }): JSX.Element {
-  const to = (): number => props.pos + props.node.nodeSize;
-  const isInspected = (): boolean => props.model.isInspected(props.pos, false);
+  const to = (): number => props.pos + props.node.nodeSize
+  const isInspected = (): boolean => props.model.isInspected(props.pos, false)
 
   return (
     <span
       class={panelStyles.pmDocBoxChip}
       data-inspected={isInspected()}
       data-node-type={props.node.type.name}
-      style={{ "--pm-node-hue": nodeHue(props.node.type.name) } as JSX.CSSProperties}
+      style={{ '--pm-node-hue': nodeHue(props.node.type.name) } as JSX.CSSProperties}
     >
       <button
         aria-pressed={isInspected()}
@@ -67,7 +66,7 @@ function Chip(props: { node: ProseMirrorNode; pos: number; model: BoxesModel }):
           when={props.node.isText}
           fallback={<span class={panelStyles.pmNodeName}>{props.node.type.name}</span>}
         >
-          <span class={panelStyles.pmDocBoxText}>{previewText(props.node.text ?? "")}</span>
+          <span class={panelStyles.pmDocBoxText}>{previewText(props.node.text ?? '')}</span>
         </Show>
         <For each={props.node.marks}>
           {(mark) => <span class={panelStyles.pmDocBoxMark}>{mark.type.name}</span>}
@@ -82,35 +81,35 @@ function Chip(props: { node: ProseMirrorNode; pos: number; model: BoxesModel }):
         </span>
       </Show>
     </span>
-  );
+  )
 }
 
 function Box(props: {
-  node: ProseMirrorNode;
-  pos: number;
-  depth: number;
-  model: BoxesModel;
+  node: ProseMirrorNode
+  pos: number
+  depth: number
+  model: BoxesModel
 }): JSX.Element {
-  const [toggled, setToggled] = createSignal<boolean>();
+  const [toggled, setToggled] = createSignal<boolean>()
   const expanded = (): boolean =>
     toggled() ??
     ((props.depth < 2 && props.node.childCount <= 50) ||
-      (!isRoot() && props.model.holdsInspected(props.node, props.pos)));
-  const isRoot = (): boolean => props.depth === 0;
-  const range = createMemo(() => getDocumentNodeRange(props.node, props.pos, isRoot()));
+      (!isRoot() && props.model.holdsInspected(props.node, props.pos)))
+  const isRoot = (): boolean => props.depth === 0
+  const range = createMemo(() => getDocumentNodeRange(props.node, props.pos, isRoot()))
   const children = createMemo(() =>
-    expanded() ? childrenOf(props.node, isRoot() ? 0 : props.pos + 1) : [],
-  );
-  const isInspected = (): boolean => props.model.isInspected(props.pos, isRoot());
+    expanded() ? childrenOf(props.node, isRoot() ? 0 : props.pos + 1) : []
+  )
+  const isInspected = (): boolean => props.model.isInspected(props.pos, isRoot())
   const collapsedPreview = (): string =>
-    !expanded() && props.node.inlineContent ? props.node.textContent : "";
+    !expanded() && props.node.inlineContent ? props.node.textContent : ''
 
   return (
     <div
       class={panelStyles.pmDocBox}
       data-inspected={isInspected()}
       data-node-type={props.node.type.name}
-      style={{ "--pm-node-hue": nodeHue(props.node.type.name) } as JSX.CSSProperties}
+      style={{ '--pm-node-hue': nodeHue(props.node.type.name) } as JSX.CSSProperties}
     >
       <div
         class={panelStyles.pmDocBoxHeader}
@@ -127,7 +126,7 @@ function Box(props: {
             onClick={() => setToggled(!expanded())}
             type="button"
           >
-            {expanded() ? "▾" : "▸"}
+            {expanded() ? '▾' : '▸'}
           </button>
         </Show>
         <button
@@ -171,16 +170,16 @@ function Box(props: {
         </div>
       </Show>
     </div>
-  );
+  )
 }
 
 export interface DocumentBoxesProps {
-  doc: ProseMirrorNode;
-  selectedPosition: number;
-  selectedRoot: boolean;
-  onSelect: (node: ProseMirrorNode, pos: number) => void;
-  onReveal: (pos: number) => void;
-  onHover: (target: NodeTarget | null) => void;
+  doc: ProseMirrorNode
+  selectedPosition: number
+  selectedRoot: boolean
+  onSelect: (node: ProseMirrorNode, pos: number) => void
+  onReveal: (pos: number) => void
+  onHover: (target: NodeTarget | null) => void
 }
 
 /** Block nodes as nested boxes and inline content as a flat row of chips. */
@@ -193,12 +192,12 @@ export function DocumentBoxes(props: DocumentBoxesProps): JSX.Element {
       props.selectedPosition < pos + node.nodeSize - 1,
     select: (node, pos) => props.onSelect(node, pos),
     reveal: (pos) => props.onReveal(pos),
-    hover: (target) => props.onHover(target),
-  };
+    hover: (target) => props.onHover(target)
+  }
 
   return (
     <div class={panelStyles.pmDocBoxes}>
       <Box depth={0} model={model} node={props.doc} pos={0} />
     </div>
-  );
+  )
 }

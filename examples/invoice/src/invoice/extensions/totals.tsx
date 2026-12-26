@@ -1,17 +1,17 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { memo } from "react";
+import { mergeAttributes, Node } from '@tiptap/core'
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
+import { memo } from 'react'
 
-import { nodeNames } from "../document";
-import { computeTotals, formatMoney } from "../model";
-import { useInvoiceSelector } from "../view-context";
-import { sameNodeAndSelection } from "./memo";
+import { nodeNames } from '../document'
+import { computeTotals, formatMoney } from '../model'
+import { useInvoiceSelector } from '../view-context'
+import { sameNodeAndSelection } from './memo'
 
 function TotalsView({ editor }: ReactNodeViewProps) {
   const { currency, totals } = useInvoiceSelector(editor, (invoice) => ({
     currency: invoice.meta.currency,
-    totals: computeTotals(invoice.items),
-  }));
+    totals: computeTotals(invoice.items)
+  }))
   return (
     <NodeViewWrapper className="totals" contentEditable={false}>
       <dl>
@@ -33,18 +33,18 @@ function TotalsView({ editor }: ReactNodeViewProps) {
         </div>
       </dl>
     </NodeViewWrapper>
-  );
+  )
 }
 
 export const Totals = Node.create({
   name: nodeNames.totals,
-  group: "section",
+  group: 'section',
   atom: true,
   selectable: false,
-  parseHTML: () => [{ tag: "div[data-type=totals]" }],
+  parseHTML: () => [{ tag: 'div[data-type=totals]' }],
   renderHTML: ({ HTMLAttributes }) => [
-    "div",
-    mergeAttributes(HTMLAttributes, { "data-type": "totals" }),
+    'div',
+    mergeAttributes(HTMLAttributes, { 'data-type': 'totals' })
   ],
-  addNodeView: () => ReactNodeViewRenderer(memo(TotalsView, sameNodeAndSelection)),
-});
+  addNodeView: () => ReactNodeViewRenderer(memo(TotalsView, sameNodeAndSelection))
+})

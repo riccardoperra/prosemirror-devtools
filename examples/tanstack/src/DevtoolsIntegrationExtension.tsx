@@ -1,15 +1,16 @@
-import { createReactDevtoolsExtension } from "prosemirror-inspector/react";
-import { DevtoolsIntegrationPanel } from "./DevtoolsIntegrationPanel";
+import { createReactDevtoolsExtension } from 'prosemirror-inspector/react'
+
+import { DevtoolsIntegrationPanel } from './DevtoolsIntegrationPanel'
 
 export const playgroundDevtoolsExtension = createReactDevtoolsExtension({
-  id: "playground-example",
+  id: 'playground-example',
   panels: [
     {
-      id: "playground-integration",
-      title: "Integration",
+      id: 'playground-integration',
+      title: 'Integration',
       order: 60,
       requiresInstance: false,
-      render: (context) => <DevtoolsIntegrationPanel context={context} />,
-    },
-  ],
-});
+      render: (context) => <DevtoolsIntegrationPanel context={context} />
+    }
+  ]
+})

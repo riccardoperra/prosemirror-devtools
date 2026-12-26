@@ -1,6 +1,6 @@
-import type { Editor } from "@tiptap/core";
-import { useEditorState } from "@tiptap/react";
-import { useState } from "react";
+import type { Editor } from '@tiptap/core'
+import { useEditorState } from '@tiptap/react'
+import { useState } from 'react'
 
 import {
   loadStressInvoice,
@@ -8,26 +8,26 @@ import {
   repriceInOneTransaction,
   repriceRowByRow,
   resetDocument,
-  setSlowPlugin,
-} from "../invoice/commands";
-import { lineItemRows, pages, readMeta } from "../invoice/document";
-import { isLocked } from "../invoice/model";
-import { validationKey } from "../invoice/plugins/validation";
+  setSlowPlugin
+} from '../invoice/commands'
+import { lineItemRows, pages, readMeta } from '../invoice/document'
+import { isLocked } from '../invoice/model'
+import { validationKey } from '../invoice/plugins/validation'
 
-const stressSizes = [300, 500, 1000, 2000] as const;
-const delays = [0, 10, 40, 100] as const;
+const stressSizes = [300, 500, 1000, 2000] as const
+const delays = [0, 10, 40, 100] as const
 
 export function LoadLab({ editor }: { editor: Editor }) {
-  const [rows, setRows] = useState<number>(stressSizes[0]);
+  const [rows, setRows] = useState<number>(stressSizes[0])
   const stats = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
       rows: lineItemRows(current.state.doc).length,
       pages: pages(current.state.doc).length,
       delayMs: validationKey.getState(current.state)?.delayMs ?? 0,
-      locked: isLocked(readMeta(current.state.doc).status),
-    }),
-  });
+      locked: isLocked(readMeta(current.state.doc).status)
+    })
+  })
   return (
     <details className="sidebar-section load-lab">
       <summary>
@@ -69,7 +69,7 @@ export function LoadLab({ editor }: { editor: Editor }) {
           >
             {delays.map((delay) => (
               <option key={delay} value={delay}>
-                {delay === 0 ? "Off" : `${delay} ms`}
+                {delay === 0 ? 'Off' : `${delay} ms`}
               </option>
             ))}
           </select>
@@ -91,5 +91,5 @@ export function LoadLab({ editor }: { editor: Editor }) {
         </div>
       </div>
     </details>
-  );
+  )
 }

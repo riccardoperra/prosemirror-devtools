@@ -18,7 +18,7 @@
   --ip-info: var(--prosemirror-devtools-info, #1f6fc1);
   --ip-info-soft: var(--prosemirror-devtools-info-soft, rgb(35 131 226 / 0.1));
   --ip-radius: var(--prosemirror-devtools-radius, 6px);
-  --ip-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ip-mono: ui-monospace, 'SF Mono', Menlo, monospace;
 
   box-sizing: border-box;
   display: grid;
@@ -111,17 +111,17 @@
   font-weight: 500;
 }
 
-.invoice-panel__status[data-status="sent"] {
+.invoice-panel__status[data-status='sent'] {
   background: var(--ip-info-soft);
   color: var(--ip-info);
 }
 
-.invoice-panel__status[data-status="paid"] {
+.invoice-panel__status[data-status='paid'] {
   background: var(--ip-success-soft);
   color: var(--ip-success);
 }
 
-.invoice-panel__status[data-status="void"] {
+.invoice-panel__status[data-status='void'] {
   background: var(--ip-danger-soft);
   color: var(--ip-danger);
 }
@@ -172,11 +172,11 @@
   gap: 8px;
 }
 
-.invoice-panel [data-tone="success"] {
+.invoice-panel [data-tone='success'] {
   color: var(--ip-success);
 }
 
-.invoice-panel [data-tone="warning"] {
+.invoice-panel [data-tone='warning'] {
   color: var(--ip-warning);
 }
 
@@ -252,15 +252,15 @@
   text-align: right;
 }
 
-.invoice-panel__events li[data-tone="info"] .invoice-panel__event-label {
+.invoice-panel__events li[data-tone='info'] .invoice-panel__event-label {
   color: var(--ip-info);
 }
 
-.invoice-panel__events li[data-tone="success"] .invoice-panel__event-label {
+.invoice-panel__events li[data-tone='success'] .invoice-panel__event-label {
   color: var(--ip-success);
 }
 
-.invoice-panel__events li[data-tone="warning"] .invoice-panel__event-label {
+.invoice-panel__events li[data-tone='warning'] .invoice-panel__event-label {
   color: var(--ip-warning);
 }
 

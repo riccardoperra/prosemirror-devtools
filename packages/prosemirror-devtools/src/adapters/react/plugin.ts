@@ -1,28 +1,28 @@
-import { createElement, type FunctionComponent, type ReactElement } from "react";
-import { createReactPlugin, type DevtoolsPanelProps } from "@tanstack/devtools-utils/react";
+import { createReactPlugin, type DevtoolsPanelProps } from '@tanstack/devtools-utils/react'
+import { createElement, type FunctionComponent, type ReactElement } from 'react'
 
 import {
   resolveProseMirrorDevtoolsAdapterPanelProps,
-  resolveProseMirrorDevtoolsPluginMetadata,
-} from "../panel-props";
-import type { CreateProseMirrorDevtoolsPluginOptions } from "../types";
-import { ProseMirrorDevtoolsPanel, type ProseMirrorDevtoolsReactInit } from "./panel";
+  resolveProseMirrorDevtoolsPluginMetadata
+} from '../panel-props'
+import type { CreateProseMirrorDevtoolsPluginOptions } from '../types'
+import { ProseMirrorDevtoolsPanel, type ProseMirrorDevtoolsReactInit } from './panel'
 
-export type ProseMirrorDevtoolsReactPlugin = ReturnType<ReturnType<typeof createReactPlugin>[0]>;
+export type ProseMirrorDevtoolsReactPlugin = ReturnType<ReturnType<typeof createReactPlugin>[0]>
 
 export function createProseMirrorDevtoolsPlugin(
-  options: CreateProseMirrorDevtoolsPluginOptions = {},
+  options: CreateProseMirrorDevtoolsPluginOptions = {}
 ): ProseMirrorDevtoolsReactPlugin {
   const Component = (hostProps: DevtoolsPanelProps): ReactElement => {
-    const panelProps = resolveProseMirrorDevtoolsAdapterPanelProps(options, hostProps);
-    const Panel = ProseMirrorDevtoolsPanel as FunctionComponent<ProseMirrorDevtoolsReactInit>;
-    return createElement(Panel, panelProps as ProseMirrorDevtoolsReactInit);
-  };
+    const panelProps = resolveProseMirrorDevtoolsAdapterPanelProps(options, hostProps)
+    const Panel = ProseMirrorDevtoolsPanel as FunctionComponent<ProseMirrorDevtoolsReactInit>
+    return createElement(Panel, panelProps as ProseMirrorDevtoolsReactInit)
+  }
   const config: Parameters<typeof createReactPlugin>[0] = {
     Component,
-    ...resolveProseMirrorDevtoolsPluginMetadata(options),
-  };
+    ...resolveProseMirrorDevtoolsPluginMetadata(options)
+  }
 
-  const [Plugin] = createReactPlugin(config);
-  return Plugin();
+  const [Plugin] = createReactPlugin(config)
+  return Plugin()
 }

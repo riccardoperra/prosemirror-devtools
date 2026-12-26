@@ -1,17 +1,17 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from 'solid-js'
 
-import type { compareSnapshots } from "../../../core/snapshots";
-import { panelStyles } from "../../styles";
-import { EmptyState } from "../../ui/empty-state";
+import type { compareSnapshots } from '../../../core/snapshots'
+import { panelStyles } from '../../styles'
+import { EmptyState } from '../../ui/empty-state'
 
 function differenceText(value: unknown): string {
-  const text = JSON.stringify(value, null, 2);
-  return text.length > 2_000 ? `${text.slice(0, 2_000)}\n… value truncated` : text;
+  const text = JSON.stringify(value, null, 2)
+  return text.length > 2_000 ? `${text.slice(0, 2_000)}\n… value truncated` : text
 }
 
 export function SnapshotComparison(props: {
-  comparison: ReturnType<typeof compareSnapshots>;
-  label: string;
+  comparison: ReturnType<typeof compareSnapshots>
+  label: string
 }): JSX.Element {
   return (
     <section aria-label={props.label}>
@@ -36,12 +36,12 @@ export function SnapshotComparison(props: {
                   </th>
                   <td>
                     <pre class={panelStyles.pmPreWrap}>
-                      {difference.kind === "added" ? "Absent" : differenceText(difference.before)}
+                      {difference.kind === 'added' ? 'Absent' : differenceText(difference.before)}
                     </pre>
                   </td>
                   <td>
                     <pre class={panelStyles.pmPreWrap}>
-                      {difference.kind === "removed" ? "Absent" : differenceText(difference.after)}
+                      {difference.kind === 'removed' ? 'Absent' : differenceText(difference.after)}
                     </pre>
                   </td>
                 </tr>
@@ -56,5 +56,5 @@ export function SnapshotComparison(props: {
         </p>
       </Show>
     </section>
-  );
+  )
 }

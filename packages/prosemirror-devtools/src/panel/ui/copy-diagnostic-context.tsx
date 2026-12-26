@@ -1,28 +1,28 @@
-import { createSignal, Show, type JSX } from "solid-js";
+import { createSignal, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../styles";
+import { panelStyles } from '../styles'
 
 export function CopyDiagnosticContext(props: {
-  read: () => string;
-  ownerDocument: Document;
+  read: () => string
+  ownerDocument: Document
 }): JSX.Element {
-  const [text, setText] = createSignal<string>();
-  const [status, setStatus] = createSignal("");
-  let output: HTMLTextAreaElement | undefined;
+  const [text, setText] = createSignal<string>()
+  const [status, setStatus] = createSignal('')
+  let output: HTMLTextAreaElement | undefined
   const copy = async (): Promise<void> => {
     try {
-      const value = props.read();
-      setText(value);
-      const clipboard = props.ownerDocument.defaultView?.navigator.clipboard;
-      if (!clipboard) throw new Error("Clipboard unavailable");
-      await clipboard.writeText(value);
-      setStatus("Diagnostic context copied.");
+      const value = props.read()
+      setText(value)
+      const clipboard = props.ownerDocument.defaultView?.navigator.clipboard
+      if (!clipboard) throw new Error('Clipboard unavailable')
+      await clipboard.writeText(value)
+      setStatus('Diagnostic context copied.')
     } catch {
-      setStatus("Copy the diagnostic context from the text field.");
-      output?.focus();
-      output?.select();
+      setStatus('Copy the diagnostic context from the text field.')
+      output?.focus()
+      output?.select()
     }
-  };
+  }
 
   return (
     <>
@@ -37,7 +37,7 @@ export function CopyDiagnosticContext(props: {
             readOnly
             value={text()}
             ref={(element) => {
-              output = element;
+              output = element
             }}
             class={panelStyles.pmDiagnosticContextText}
           />
@@ -45,5 +45,5 @@ export function CopyDiagnosticContext(props: {
         </details>
       </Show>
     </>
-  );
+  )
 }

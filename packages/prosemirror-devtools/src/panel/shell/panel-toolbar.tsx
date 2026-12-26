@@ -1,64 +1,63 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../styles";
-
-import { startNodePicker } from "../features/inspector/node-picker";
+import { startNodePicker } from '../features/inspector/node-picker'
 import {
   usePanelAppearance,
   usePanelDataAccess,
   usePanelInspection,
-  usePanelNavigation,
-} from "../panel-provider";
-import { useActiveInstanceId, useInstanceDescriptors } from "../store/selectors";
+  usePanelNavigation
+} from '../panel-provider'
+import { useActiveInstanceId, useInstanceDescriptors } from '../store/selectors'
+import { panelStyles } from '../styles'
 
 export interface PanelToolbarProps {
-  embedded: boolean;
+  embedded: boolean
 }
 
-type PickerState = { kind: "idle" } | { kind: "picking"; instanceId: string };
+type PickerState = { kind: 'idle' } | { kind: 'picking'; instanceId: string }
 
-const IDLE: PickerState = { kind: "idle" };
+const IDLE: PickerState = { kind: 'idle' }
 
 function NodePickerButton(): JSX.Element {
-  const inspection = usePanelInspection();
-  const navigation = usePanelNavigation();
-  const [picker, setPicker] = createSignal<PickerState>(IDLE);
-  const activeId = createMemo(() => inspection.instance()?.id);
+  const inspection = usePanelInspection()
+  const navigation = usePanelNavigation()
+  const [picker, setPicker] = createSignal<PickerState>(IDLE)
+  const activeId = createMemo(() => inspection.instance()?.id)
   const liveView = createMemo(() =>
-    inspection.moment().kind === "live" ? inspection.instance()?.view : undefined,
-  );
+    inspection.moment().kind === 'live' ? inspection.instance()?.view : undefined
+  )
 
   createEffect(() => {
-    const current = picker();
-    if (current.kind !== "picking") return;
-    const view = liveView();
+    const current = picker()
+    if (current.kind !== 'picking') return
+    const view = liveView()
     if (!view || view.isDestroyed || activeId() !== current.instanceId) {
-      setPicker(IDLE);
-      return;
+      setPicker(IDLE)
+      return
     }
     onCleanup(
       startNodePicker(view, {
         onPick(pos, isRoot) {
-          setPicker(IDLE);
-          inspection.selectPosition({ doc: view.state.doc, pos, isRoot });
-          if (navigation.panels().some(({ id }) => id === "state")) navigation.selectPanel("state");
+          setPicker(IDLE)
+          inspection.selectPosition({ doc: view.state.doc, pos, isRoot })
+          if (navigation.panels().some(({ id }) => id === 'state')) navigation.selectPanel('state')
         },
-        onCancel: () => setPicker(IDLE),
-      }),
-    );
-  });
+        onCancel: () => setPicker(IDLE)
+      })
+    )
+  })
 
   const toggle = (): void => {
-    const instanceId = activeId();
+    const instanceId = activeId()
     setPicker(
-      picker().kind === "idle" && instanceId && liveView() ? { kind: "picking", instanceId } : IDLE,
-    );
-  };
+      picker().kind === 'idle' && instanceId && liveView() ? { kind: 'picking', instanceId } : IDLE
+    )
+  }
 
   return (
     <button
       aria-label="Pick a node in the editor"
-      aria-pressed={picker().kind === "picking"}
+      aria-pressed={picker().kind === 'picking'}
       class={panelStyles.pmIconButton}
       disabled={!liveView()}
       onClick={toggle}
@@ -67,23 +66,23 @@ function NodePickerButton(): JSX.Element {
     >
       ⌖
     </button>
-  );
+  )
 }
 
 export function PanelToolbar(props: PanelToolbarProps): JSX.Element {
-  const { actions } = usePanelDataAccess();
-  const activeInstanceId = useActiveInstanceId();
-  const instances = useInstanceDescriptors();
-  const appearance = usePanelAppearance();
+  const { actions } = usePanelDataAccess()
+  const activeInstanceId = useActiveInstanceId()
+  const instances = useInstanceDescriptors()
+  const appearance = usePanelAppearance()
   const duplicateLabels = createMemo(() => {
-    const seen = new Set<string>();
-    const duplicates = new Set<string>();
+    const seen = new Set<string>()
+    const duplicates = new Set<string>()
     for (const { label } of instances()) {
-      if (seen.has(label)) duplicates.add(label);
-      seen.add(label);
+      if (seen.has(label)) duplicates.add(label)
+      seen.add(label)
     }
-    return duplicates;
-  });
+    return duplicates
+  })
 
   return (
     <div class={panelStyles.pmToolbar}>
@@ -103,7 +102,7 @@ export function PanelToolbar(props: PanelToolbarProps): JSX.Element {
         class={panelStyles.pmInstanceSelect}
         disabled={instances().length === 0}
         onChange={(event) => actions.setActiveInstance(event.currentTarget.value)}
-        value={activeInstanceId() ?? ""}
+        value={activeInstanceId() ?? ''}
       >
         <Show when={instances().length > 0} fallback={<option value="">No instances</option>}>
           <For each={instances()}>
@@ -125,9 +124,9 @@ export function PanelToolbar(props: PanelToolbarProps): JSX.Element {
           title={`Theme: ${appearance.themeChoice()}`}
           type="button"
         >
-          {appearance.resolvedTheme() === "dark" ? "☾" : "☼"}
+          {appearance.resolvedTheme() === 'dark' ? '☾' : '☼'}
         </button>
       </Show>
     </div>
-  );
+  )
 }

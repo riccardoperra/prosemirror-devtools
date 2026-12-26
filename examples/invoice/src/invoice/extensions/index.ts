@@ -1,23 +1,23 @@
-import StarterKit from "@tiptap/starter-kit";
+import StarterKit from '@tiptap/starter-kit'
 
-import { ActiveRow } from "../plugins/active-row";
-import { DomainEvents } from "../plugins/domain-events";
-import { Find } from "../plugins/find";
-import { LineItemIds } from "../plugins/line-item-ids";
-import { ReadOnlyByStatus } from "../plugins/read-only";
-import { Spotlight } from "../plugins/spotlight";
-import { LineItemValidation } from "../plugins/validation";
-import { Comment } from "./comment";
-import { InvoiceDocument } from "./document";
-import { Field } from "./field";
-import { InvoiceMetaNode } from "./invoice-meta";
-import { LineItemNode, LineItems } from "./line-items";
-import { Parties, Party } from "./parties";
-import { Page } from "./page";
-import { PaymentSchedule } from "./payment-schedule";
-import { Signature, Signatures } from "./signatures";
-import { Timesheet } from "./timesheet";
-import { Totals } from "./totals";
+import { ActiveRow } from '../plugins/active-row'
+import { DomainEvents } from '../plugins/domain-events'
+import { Find } from '../plugins/find'
+import { LineItemIds } from '../plugins/line-item-ids'
+import { ReadOnlyByStatus } from '../plugins/read-only'
+import { Spotlight } from '../plugins/spotlight'
+import { LineItemValidation } from '../plugins/validation'
+import { Comment } from './comment'
+import { InvoiceDocument } from './document'
+import { Field } from './field'
+import { InvoiceMetaNode } from './invoice-meta'
+import { LineItemNode, LineItems } from './line-items'
+import { Page } from './page'
+import { Parties, Party } from './parties'
+import { PaymentSchedule } from './payment-schedule'
+import { Signature, Signatures } from './signatures'
+import { Timesheet } from './timesheet'
+import { Totals } from './totals'
 
 /** Collaboration brings its own Yjs undo manager, so it replaces prosemirror-history. */
 export const createInvoiceExtensions = ({ history }: { history: boolean }) => [
@@ -42,5 +42,5 @@ export const createInvoiceExtensions = ({ history }: { history: boolean }) => [
   ActiveRow,
   DomainEvents,
   ReadOnlyByStatus,
-  Spotlight,
-];
+  Spotlight
+]

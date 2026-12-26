@@ -1,56 +1,56 @@
-import type { Mark, Node as ProseMirrorNode, ResolvedPos } from "prosemirror-model";
-import { NodeSelection, type Selection } from "prosemirror-state";
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import type { Mark, Node as ProseMirrorNode, ResolvedPos } from 'prosemirror-model'
+import { NodeSelection, type Selection } from 'prosemirror-state'
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { useOptionalPanelContext } from "../../panel-provider";
-import { readInstanceState } from "../../store/instance-state";
-import { panelStyles } from "../../styles";
-import { Badge } from "../../ui/badge";
-import { ResizableSplit } from "../../ui/resizable-split";
-import { nodeHue } from "../state/document-boxes";
-import { previewText } from "../state/document-tree";
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { useOptionalPanelContext } from '../../panel-provider'
+import { readInstanceState } from '../../store/instance-state'
+import { panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { ResizableSplit } from '../../ui/resizable-split'
+import { nodeHue } from '../state/document-boxes'
+import { previewText } from '../state/document-tree'
 
 /** A node shown next to a position. `node` may be a cut text node; `target` is where the whole node starts. */
 export type PositionNodeRef = Readonly<{
-  node: ProseMirrorNode;
-  from: number;
-  to: number;
-  target: number;
-  isRoot: boolean;
-}>;
+  node: ProseMirrorNode
+  from: number
+  to: number
+  target: number
+  isRoot: boolean
+}>
 
-export type PositionPlace = "empty" | "start" | "end" | "inside";
+export type PositionPlace = 'empty' | 'start' | 'end' | 'inside'
 
-const MAX_SLICE_NODES = 12;
-const MAX_SLICE_TEXT = 160;
+const MAX_SLICE_NODES = 12
+const MAX_SLICE_TEXT = 160
 
 function placeIn(parent: ProseMirrorNode, offset: number): PositionPlace {
-  if (parent.content.size === 0) return "empty";
-  if (offset === 0) return "start";
-  return offset === parent.content.size ? "end" : "inside";
+  if (parent.content.size === 0) return 'empty'
+  if (offset === 0) return 'start'
+  return offset === parent.content.size ? 'end' : 'inside'
 }
 
 /** What a resolved position says, in the terms `ResolvedPos` uses. */
 export function describePosition(position: ResolvedPos) {
-  const { parent, parentOffset, textOffset } = position;
-  const before = position.nodeBefore;
-  const after = position.nodeAfter;
+  const { parent, parentOffset, textOffset } = position
+  const before = position.nodeBefore
+  const after = position.nodeAfter
   return {
     pos: position.pos,
     depth: position.depth,
     parentOffset,
     textOffset,
     path: Array.from({ length: position.depth + 1 }, (_, depth): PositionNodeRef => {
-      const node = position.node(depth);
-      const from = depth === 0 ? 0 : position.before(depth);
+      const node = position.node(depth)
+      const from = depth === 0 ? 0 : position.before(depth)
       return {
         node,
         from,
         to: depth === 0 ? node.content.size : position.after(depth),
         target: from,
-        isRoot: depth === 0,
-      };
+        isRoot: depth === 0
+      }
     }),
     nodeBefore: before
       ? {
@@ -58,7 +58,7 @@ export function describePosition(position: ResolvedPos) {
           from: position.pos - before.nodeSize,
           to: position.pos,
           target: position.pos - before.nodeSize,
-          isRoot: false,
+          isRoot: false
         }
       : null,
     nodeAfter: after
@@ -68,20 +68,20 @@ export function describePosition(position: ResolvedPos) {
           to: position.pos + after.nodeSize,
           // Inside a text node, `nodeAfter` is cut at the position; the node itself starts earlier.
           target: position.pos - textOffset,
-          isRoot: false,
+          isRoot: false
         }
       : null,
     place: placeIn(parent, parentOffset),
-    marks: position.marks(),
-  };
+    marks: position.marks()
+  }
 }
 
 const placeLabel: Record<PositionPlace, string> = {
-  empty: "in an empty node",
-  start: "at start",
-  end: "at end",
-  inside: "inside",
-};
+  empty: 'in an empty node',
+  start: 'at start',
+  end: 'at end',
+  inside: 'inside'
+}
 
 function Field(props: { label: string; children: JSX.Element }): JSX.Element {
   return (
@@ -89,11 +89,11 @@ function Field(props: { label: string; children: JSX.Element }): JSX.Element {
       <dt>{props.label}</dt>
       <dd>{props.children}</dd>
     </>
-  );
+  )
 }
 
 function None(): JSX.Element {
-  return <span class={panelStyles.pmMuted}>none</span>;
+  return <span class={panelStyles.pmMuted}>none</span>
 }
 
 function MarkList(props: { marks: readonly Mark[] }): JSX.Element {
@@ -110,12 +110,12 @@ function MarkList(props: { marks: readonly Mark[] }): JSX.Element {
         )}
       </For>
     </Show>
-  );
+  )
 }
 
 function NodeChipContent(props: {
-  node: ProseMirrorNode;
-  range?: readonly [number, number] | undefined;
+  node: ProseMirrorNode
+  range?: readonly [number, number] | undefined
 }): JSX.Element {
   return (
     <>
@@ -123,7 +123,7 @@ function NodeChipContent(props: {
         when={props.node.isText}
         fallback={<span class={panelStyles.pmNodeName}>{props.node.type.name}</span>}
       >
-        <span class={panelStyles.pmDocBoxText}>{previewText(props.node.text ?? "")}</span>
+        <span class={panelStyles.pmDocBoxText}>{previewText(props.node.text ?? '')}</span>
       </Show>
       <For each={props.node.marks}>
         {(mark) => <span class={panelStyles.pmDocBoxMark}>{mark.type.name}</span>}
@@ -136,24 +136,24 @@ function NodeChipContent(props: {
         )}
       </Show>
     </>
-  );
+  )
 }
 
 /** A node chip, styled like the Boxes view. Clicking it inspects the node in the State view. */
 function NodeRef(props: {
-  value: PositionNodeRef | null;
-  onInspect?: ((ref: PositionNodeRef) => void) | undefined;
-  showRange?: boolean;
+  value: PositionNodeRef | null
+  onInspect?: ((ref: PositionNodeRef) => void) | undefined
+  showRange?: boolean
 }): JSX.Element {
   const range = (ref: PositionNodeRef) =>
-    props.showRange === false ? undefined : ([ref.from, ref.to] as const);
+    props.showRange === false ? undefined : ([ref.from, ref.to] as const)
   return (
     <Show when={props.value} fallback={<None />}>
       {(ref) => (
         <span
           class={panelStyles.pmDocBoxChip}
           data-node-type={ref().node.type.name}
-          style={{ "--pm-node-hue": nodeHue(ref().node.type.name) } as JSX.CSSProperties}
+          style={{ '--pm-node-hue': nodeHue(ref().node.type.name) } as JSX.CSSProperties}
         >
           <Show
             when={props.onInspect}
@@ -177,22 +177,22 @@ function NodeRef(props: {
         </span>
       )}
     </Show>
-  );
+  )
 }
 
 function PositionCard(props: {
-  name: string;
-  position: ResolvedPos;
-  onInspect?: ((ref: PositionNodeRef) => void) | undefined;
-  onSchema?: ((pos: number) => void) | undefined;
-  onClear?: () => void;
+  name: string
+  position: ResolvedPos
+  onInspect?: ((ref: PositionNodeRef) => void) | undefined
+  onSchema?: ((pos: number) => void) | undefined
+  onClear?: () => void
 }): JSX.Element {
-  const info = createMemo(() => describePosition(props.position));
-  const parent = (): PositionNodeRef => info().path[info().path.length - 1]!;
+  const info = createMemo(() => describePosition(props.position))
+  const parent = (): PositionNodeRef => info().path[info().path.length - 1]!
   const offset = (): string =>
     info().textOffset > 0
       ? `${info().parentOffset} · ${info().textOffset} into the text`
-      : String(info().parentOffset);
+      : String(info().parentOffset)
 
   return (
     <section aria-label={`${props.name} position`} class={panelStyles.pmSection}>
@@ -267,82 +267,82 @@ function PositionCard(props: {
         </Field>
       </dl>
     </section>
-  );
+  )
 }
 
 function selectionKind(selection: Selection): string {
-  return String(selection.toJSON().type ?? selection.constructor.name);
+  return String(selection.toJSON().type ?? selection.constructor.name)
 }
 
 export function SelectionView(props: { instance: RegisteredProseMirrorInstance }): JSX.Element {
-  const state = createMemo(() => readInstanceState(props.instance));
-  const selection = createMemo(() => state().selection);
-  const [requested, setRequested] = createSignal("");
-  const panelContext = useOptionalPanelContext();
-  const inspection = panelContext?.inspection;
-  const navigation = panelContext?.navigation;
+  const state = createMemo(() => readInstanceState(props.instance))
+  const selection = createMemo(() => state().selection)
+  const [requested, setRequested] = createSignal('')
+  const panelContext = useOptionalPanelContext()
+  const inspection = panelContext?.inspection
+  const navigation = panelContext?.navigation
 
-  const backward = (): boolean => selection().anchor > selection().head;
-  const size = (): number => selection().to - selection().from;
+  const backward = (): boolean => selection().anchor > selection().head
+  const size = (): number => selection().to - selection().from
   const selectedNode = createMemo((): PositionNodeRef | null => {
-    const current = selection();
+    const current = selection()
     return current instanceof NodeSelection
       ? {
           node: current.node,
           from: current.from,
           to: current.to,
           target: current.from,
-          isRoot: false,
+          isRoot: false
         }
-      : null;
-  });
+      : null
+  })
   const marks = createMemo(() => {
-    const stored = state().storedMarks;
+    const stored = state().storedMarks
     // Stored marks win over the cursor's; an empty array explicitly clears them.
-    if (stored) return { marks: stored, source: "stored" };
-    if (selection().empty) return { marks: selection().$head.marks(), source: "at cursor" };
+    if (stored) return { marks: stored, source: 'stored' }
+    if (selection().empty) return { marks: selection().$head.marks(), source: 'at cursor' }
     return {
       marks: selection().$from.marksAcross(selection().$to) ?? [],
-      source: "across selection",
-    };
-  });
+      source: 'across selection'
+    }
+  })
   const content = createMemo(() => {
-    if (selection().empty) return null;
-    const slice = selection().content();
-    const nodes: ProseMirrorNode[] = [];
-    slice.content.forEach((node) => nodes.push(node));
-    const text = slice.content.textBetween(0, slice.content.size, "\n", "￼");
+    if (selection().empty) return null
+    const slice = selection().content()
+    const nodes: ProseMirrorNode[] = []
+    slice.content.forEach((node) => nodes.push(node))
+    const text = slice.content.textBetween(0, slice.content.size, '\n', '￼')
     return {
       text: text.length > MAX_SLICE_TEXT ? `${text.slice(0, MAX_SLICE_TEXT)}…` : text,
       nodes: nodes.slice(0, MAX_SLICE_NODES),
       more: Math.max(0, nodes.length - MAX_SLICE_NODES),
       openStart: slice.openStart,
-      openEnd: slice.openEnd,
-    };
-  });
-  const json = createMemo(() => JSON.stringify(selection().toJSON(), null, 2));
+      openEnd: slice.openEnd
+    }
+  })
+  const json = createMemo(() => JSON.stringify(selection().toJSON(), null, 2))
   const probe = createMemo((): { position: ResolvedPos | null; error: string | null } => {
-    const value = requested().trim();
-    if (!value) return { position: null, error: null };
-    const pos = Number(value);
-    const max = state().doc.content.size;
+    const value = requested().trim()
+    if (!value) return { position: null, error: null }
+    const pos = Number(value)
+    const max = state().doc.content.size
     return Number.isInteger(pos) && pos >= 0 && pos <= max
       ? { position: state().doc.resolve(pos), error: null }
-      : { position: null, error: `Enter a whole position between 0 and ${max}.` };
-  });
+      : { position: null, error: `Enter a whole position between 0 and ${max}.` }
+  })
 
   const inspect = navigation
     ? (ref: PositionNodeRef): void => {
-        inspection?.selectPosition({ doc: state().doc, pos: ref.target, isRoot: ref.isRoot });
-        navigation.selectPanel("state");
+        inspection?.selectPosition({ doc: state().doc, pos: ref.target, isRoot: ref.isRoot })
+        navigation.selectPanel('state')
       }
-    : undefined;
+    : undefined
   const showSchema = navigation
     ? (pos: number): void => {
-        inspection?.selectPosition({ doc: state().doc, pos, isRoot: false });
-        navigation.selectPanel("schema");
+        inspection?.selectPosition({ doc: state().doc, pos, isRoot: false })
+        navigation.selectPanel('schema')
       }
-    : undefined;
+    : undefined
 
   return (
     <ResizableSplit label="Selection width">
@@ -359,9 +359,9 @@ export function SelectionView(props: { instance: RegisteredProseMirrorInstance }
               </span>
               <span class={panelStyles.pmMuted}>
                 {selection().empty
-                  ? "empty"
-                  : `${size()} ${size() === 1 ? "position" : "positions"}`}
-                <Show when={!selection().empty}>{backward() ? " · backward" : " · forward"}</Show>
+                  ? 'empty'
+                  : `${size()} ${size() === 1 ? 'position' : 'positions'}`}
+                <Show when={!selection().empty}>{backward() ? ' · backward' : ' · forward'}</Show>
               </span>
             </Field>
             <Show when={selectedNode()}>
@@ -373,7 +373,7 @@ export function SelectionView(props: { instance: RegisteredProseMirrorInstance }
               <Field label="ranges">
                 {selection()
                   .ranges.map(({ $from, $to }) => `${$from.pos}–${$to.pos}`)
-                  .join(", ")}
+                  .join(', ')}
               </Field>
             </Show>
             <Field label="marks">
@@ -401,7 +401,7 @@ export function SelectionView(props: { instance: RegisteredProseMirrorInstance }
                       <span
                         class={panelStyles.pmDocBoxChip}
                         data-node-type={node.type.name}
-                        style={{ "--pm-node-hue": nodeHue(node.type.name) } as JSX.CSSProperties}
+                        style={{ '--pm-node-hue': nodeHue(node.type.name) } as JSX.CSSProperties}
                       >
                         <span class={panelStyles.pmDocBoxChipMain}>
                           <NodeChipContent node={node} />
@@ -435,7 +435,7 @@ export function SelectionView(props: { instance: RegisteredProseMirrorInstance }
           <span class={panelStyles.pmPaneTitle}>Resolved positions</span>
           <span class={panelStyles.pmSpacer} />
           <label class={panelStyles.pmMuted}>
-            Resolve{" "}
+            Resolve{' '}
             <input
               aria-label="Position to resolve"
               class={`${panelStyles.pmSearch} ${panelStyles.pmNumberInput}`}
@@ -443,7 +443,7 @@ export function SelectionView(props: { instance: RegisteredProseMirrorInstance }
               min="0"
               onInput={(event) => setRequested(event.currentTarget.value)}
               onKeyDown={(event) => {
-                if (event.key === "Escape") setRequested("");
+                if (event.key === 'Escape') setRequested('')
               }}
               placeholder="pos"
               type="number"
@@ -481,7 +481,7 @@ export function SelectionView(props: { instance: RegisteredProseMirrorInstance }
           {(position) => (
             <PositionCard
               name="Position"
-              onClear={() => setRequested("")}
+              onClear={() => setRequested('')}
               onInspect={inspect}
               onSchema={showSchema}
               position={position()}
@@ -495,5 +495,5 @@ export function SelectionView(props: { instance: RegisteredProseMirrorInstance }
         </Show>
       </div>
     </ResizableSplit>
-  );
+  )
 }

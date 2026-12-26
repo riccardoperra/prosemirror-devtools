@@ -1,14 +1,14 @@
-import { createEffect, createSignal, on, onCleanup, untrack, type Accessor } from "solid-js";
+import { createEffect, createSignal, on, onCleanup, untrack, type Accessor } from 'solid-js'
 
-const IDLE_TIMEOUT_MS = 100;
+const IDLE_TIMEOUT_MS = 100
 
 function requestIdle(run: () => void): () => void {
-  if (typeof requestIdleCallback === "function") {
-    const handle = requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
-    return () => cancelIdleCallback(handle);
+  if (typeof requestIdleCallback === 'function') {
+    const handle = requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS })
+    return () => cancelIdleCallback(handle)
   }
-  const handle = setTimeout(run, 0);
-  return () => clearTimeout(handle);
+  const handle = setTimeout(run, 0)
+  return () => clearTimeout(handle)
 }
 
 /**
@@ -17,24 +17,24 @@ function requestIdle(run: () => void): () => void {
  * views that are expensive to render read this instead of the live value.
  */
 export function createIdleValue<T>(source: Accessor<T>): Accessor<T> {
-  const [value, setValue] = createSignal(untrack(source));
-  let latest: T;
-  let cancel: (() => void) | undefined;
+  const [value, setValue] = createSignal(untrack(source))
+  let latest: T
+  let cancel: (() => void) | undefined
 
   createEffect(
     on(
       source,
       (next) => {
-        latest = next;
+        latest = next
         cancel ??= requestIdle(() => {
-          cancel = undefined;
-          setValue(() => latest);
-        });
+          cancel = undefined
+          setValue(() => latest)
+        })
       },
-      { defer: true },
-    ),
-  );
-  onCleanup(() => cancel?.());
+      { defer: true }
+    )
+  )
+  onCleanup(() => cancel?.())
 
-  return value;
+  return value
 }

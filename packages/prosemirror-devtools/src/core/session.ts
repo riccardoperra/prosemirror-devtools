@@ -1,53 +1,53 @@
-import type { EditorState, Plugin } from "prosemirror-state";
-import type { EditorView } from "prosemirror-view";
+import type { EditorState, Plugin } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
 
-import { attachProseMirrorDevtools } from "./attach";
+import { attachProseMirrorDevtools } from './attach'
 import {
   createProseMirrorDevtoolsDiagnostics,
   type DevtoolsDiagnosticsController,
-  type DevtoolsDiagnosticsOptions,
-} from "./diagnostics";
+  type DevtoolsDiagnosticsOptions
+} from './diagnostics'
 import {
   createProseMirrorDispatchRecorder,
-  type ProseMirrorDispatchRecorder,
-} from "./dispatch/record-dispatch";
-import { instrumentProseMirrorPlugins } from "./instrument";
-import { createDevtoolsSessionId } from "./session-id";
-import { prosemirrorDevtoolsStore } from "./store/create-devtools-store";
+  type ProseMirrorDispatchRecorder
+} from './dispatch/record-dispatch'
+import { instrumentProseMirrorPlugins } from './instrument'
+import { createDevtoolsSessionId } from './session-id'
+import { prosemirrorDevtoolsStore } from './store/create-devtools-store'
 import type {
   AttachedProseMirrorDevtools,
   AttachProseMirrorDevtoolsOptions,
-  DevtoolsStore,
-} from "./types";
+  DevtoolsStore
+} from './types'
 
 export interface CreateProseMirrorDevtoolsSessionOptions extends Omit<
   AttachProseMirrorDevtoolsOptions,
-  "sessionId" | "view" | "diagnostics"
+  'sessionId' | 'view' | 'diagnostics'
 > {
   /** Primarily useful for deterministic integration tests and adapter ownership. */
-  sessionId?: string;
-  getPluginLabel?: (plugin: Plugin, index: number) => string;
-  diagnostics?: boolean | DevtoolsDiagnosticsOptions | DevtoolsDiagnosticsController;
+  sessionId?: string
+  getPluginLabel?: (plugin: Plugin, index: number) => string
+  diagnostics?: boolean | DevtoolsDiagnosticsOptions | DevtoolsDiagnosticsController
 }
 
 export interface ProseMirrorDevtoolsSession {
-  readonly id: string;
-  readonly sessionId: string;
-  readonly store: DevtoolsStore;
-  readonly active: boolean;
-  readonly diagnostics: DevtoolsDiagnosticsController | undefined;
+  readonly id: string
+  readonly sessionId: string
+  readonly store: DevtoolsStore
+  readonly active: boolean
+  readonly diagnostics: DevtoolsDiagnosticsController | undefined
   /** Explicit opt-in to per-plugin lifecycle/hook timings. */
-  instrumentPlugins(plugins: readonly Plugin[]): Plugin[];
+  instrumentPlugins(plugins: readonly Plugin[]): Plugin[]
   /** Registers and patches a regular EditorView dispatcher. */
-  attach(view: EditorView): AttachedProseMirrorDevtools;
+  attach(view: EditorView): AttachedProseMirrorDevtools
   /** Registers a view for a framework-owned dispatch middleware. */
   createDispatchRecorder(
     view: EditorView,
-    options?: { getState?: () => EditorState },
-  ): ProseMirrorDispatchRecorder;
-  pauseCapture(): void;
-  resumeCapture(): void;
-  dispose(): void;
+    options?: { getState?: () => EditorState }
+  ): ProseMirrorDispatchRecorder
+  pauseCapture(): void
+  resumeCapture(): void
+  dispose(): void
 }
 
 /**
@@ -55,31 +55,31 @@ export interface ProseMirrorDevtoolsSession {
  * restores dispatch, and unregisters the editor.
  */
 export function createProseMirrorDevtoolsSession(
-  options: CreateProseMirrorDevtoolsSessionOptions,
+  options: CreateProseMirrorDevtoolsSessionOptions
 ): ProseMirrorDevtoolsSession {
-  const store = options.store ?? prosemirrorDevtoolsStore;
-  const sessionId = options.sessionId ?? createDevtoolsSessionId("session");
+  const store = options.store ?? prosemirrorDevtoolsStore
+  const sessionId = options.sessionId ?? createDevtoolsSessionId('session')
   const suppliedDiagnostics =
     options.diagnostics &&
-    typeof options.diagnostics === "object" &&
-    "getSnapshot" in options.diagnostics
+    typeof options.diagnostics === 'object' &&
+    'getSnapshot' in options.diagnostics
       ? options.diagnostics
-      : undefined;
+      : undefined
   const diagnostics =
     suppliedDiagnostics ??
     (options.diagnostics
       ? createProseMirrorDevtoolsDiagnostics(
-          typeof options.diagnostics === "object" && !("getSnapshot" in options.diagnostics)
+          typeof options.diagnostics === 'object' && !('getSnapshot' in options.diagnostics)
             ? options.diagnostics
-            : {},
+            : {}
         )
-      : undefined);
-  let active = true;
-  let view: EditorView | null = null;
-  let attachment: AttachedProseMirrorDevtools | null = null;
-  let underlyingAttachment: AttachedProseMirrorDevtools | null = null;
-  let recorder: ProseMirrorDispatchRecorder | null = null;
-  let unregister: (() => void) | null = null;
+      : undefined)
+  let active = true
+  let view: EditorView | null = null
+  let attachment: AttachedProseMirrorDevtools | null = null
+  let underlyingAttachment: AttachedProseMirrorDevtools | null = null
+  let recorder: ProseMirrorDispatchRecorder | null = null
+  let unregister: (() => void) | null = null
 
   const attachOptions = (nextView: EditorView): AttachProseMirrorDevtoolsOptions => ({
     id: options.id,
@@ -99,20 +99,20 @@ export function createProseMirrorDevtoolsSession(
       : { performanceMarks: options.performanceMarks }),
     ...(options.performanceExtension === undefined
       ? {}
-      : { performanceExtension: options.performanceExtension }),
-  });
+      : { performanceExtension: options.performanceExtension })
+  })
 
   const assertActive = (): void => {
-    if (!active) throw new Error("This ProseMirror devtools session has been disposed.");
-  };
-  const isSessionActive = (): boolean => active;
+    if (!active) throw new Error('This ProseMirror devtools session has been disposed.')
+  }
+  const isSessionActive = (): boolean => active
   const claimView = (nextView: EditorView): void => {
-    assertActive();
+    assertActive()
     if (view && view !== nextView) {
-      throw new Error("A ProseMirror devtools session can own only one EditorView.");
+      throw new Error('A ProseMirror devtools session can own only one EditorView.')
     }
-    view = nextView;
-  };
+    view = nextView
+  }
 
   const session: ProseMirrorDevtoolsSession = {
     id: options.id,
@@ -120,81 +120,81 @@ export function createProseMirrorDevtoolsSession(
     store,
     diagnostics,
     get active() {
-      return active;
+      return active
     },
     instrumentPlugins(plugins) {
-      assertActive();
+      assertActive()
       return instrumentProseMirrorPlugins(plugins, {
         instanceId: options.id,
         store,
         sessionId,
         isActive: isSessionActive,
         ...(diagnostics ? { diagnostics } : {}),
-        ...(options.getPluginLabel ? { getPluginLabel: options.getPluginLabel } : {}),
-      });
+        ...(options.getPluginLabel ? { getPluginLabel: options.getPluginLabel } : {})
+      })
     },
     attach(nextView) {
-      claimView(nextView);
-      if (attachment) return attachment;
+      claimView(nextView)
+      if (attachment) return attachment
       if (unregister) {
-        throw new Error("This session already uses a framework-owned dispatch recorder.");
+        throw new Error('This session already uses a framework-owned dispatch recorder.')
       }
-      const attached = attachProseMirrorDevtools(attachOptions(nextView));
-      underlyingAttachment = attached;
+      const attached = attachProseMirrorDevtools(attachOptions(nextView))
+      underlyingAttachment = attached
       attachment = {
         id: attached.id,
         sessionId,
         view: attached.view,
-        detach: () => session.dispose(),
-      };
-      return attachment;
+        detach: () => session.dispose()
+      }
+      return attachment
     },
     createDispatchRecorder(nextView, recorderOptions = {}) {
-      claimView(nextView);
+      claimView(nextView)
       if (attachment) {
-        throw new Error("This session already patches the EditorView dispatcher.");
+        throw new Error('This session already patches the EditorView dispatcher.')
       }
-      if (recorder) return recorder;
-      const nextOptions = { ...attachOptions(nextView), ...recorderOptions };
-      const nextUnregister = store.register(nextOptions);
+      if (recorder) return recorder
+      const nextOptions = { ...attachOptions(nextView), ...recorderOptions }
+      const nextUnregister = store.register(nextOptions)
       try {
-        recorder = createProseMirrorDispatchRecorder(nextOptions);
-        unregister = nextUnregister;
+        recorder = createProseMirrorDispatchRecorder(nextOptions)
+        unregister = nextUnregister
       } catch (error) {
-        nextUnregister();
-        throw error;
+        nextUnregister()
+        throw error
       }
-      return recorder;
+      return recorder
     },
     pauseCapture() {
-      assertActive();
-      store.pauseCapture(options.id, sessionId);
+      assertActive()
+      store.pauseCapture(options.id, sessionId)
     },
     resumeCapture() {
-      assertActive();
-      store.resumeCapture(options.id, sessionId);
+      assertActive()
+      store.resumeCapture(options.id, sessionId)
     },
     dispose() {
-      if (!active) return;
-      active = false;
+      if (!active) return
+      active = false
       try {
         if (attachment) {
-          attachment = null;
-          underlyingAttachment?.detach();
-          underlyingAttachment = null;
+          attachment = null
+          underlyingAttachment?.detach()
+          underlyingAttachment = null
         } else {
-          recorder?.dispose();
-          unregister?.();
+          recorder?.dispose()
+          unregister?.()
         }
       } finally {
-        unregister = null;
-        recorder = null;
-        underlyingAttachment = null;
-        view = null;
-        store.closeSession(options.id, sessionId);
-        if (!suppliedDiagnostics) diagnostics?.dispose();
+        unregister = null
+        recorder = null
+        underlyingAttachment = null
+        view = null
+        store.closeSession(options.id, sessionId)
+        if (!suppliedDiagnostics) diagnostics?.dispose()
       }
-    },
-  };
-  return session;
+    }
+  }
+  return session
 }

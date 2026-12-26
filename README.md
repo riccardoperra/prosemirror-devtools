@@ -65,27 +65,27 @@ Create a devtools session before you create the editor. Plugin instrumentation i
 is what makes per-plugin timings available.
 
 ```ts
-import { EditorState } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
-import { createProseMirrorDevtoolsSession } from "prosemirror-inspector/core";
+import { createProseMirrorDevtoolsSession } from 'prosemirror-inspector/core'
+import { EditorState } from 'prosemirror-state'
+import { EditorView } from 'prosemirror-view'
 
 const devtools = import.meta.env.DEV
   ? createProseMirrorDevtoolsSession({
-      id: "main-editor",
-      label: "Main editor",
-      captureProfile: "bounded",
+      id: 'main-editor',
+      label: 'Main editor',
+      captureProfile: 'bounded'
     })
-  : null;
+  : null
 
-const plugins = devtools ? devtools.instrumentPlugins(rawPlugins) : rawPlugins;
-const state = EditorState.create({ schema, plugins });
-const view = new EditorView(document.querySelector("#editor")!, { state });
+const plugins = devtools ? devtools.instrumentPlugins(rawPlugins) : rawPlugins
+const state = EditorState.create({ schema, plugins })
+const view = new EditorView(document.querySelector('#editor')!, { state })
 
-devtools?.attach(view);
+devtools?.attach(view)
 
 // When the editor is removed:
-devtools?.dispose();
-view.destroy();
+devtools?.dispose()
+view.destroy()
 ```
 
 Here, `schema` and `rawPlugins` are your existing editor configuration. Run this setup only in
@@ -95,11 +95,11 @@ and attach the completed view.
 ### Mount a panel without a framework
 
 ```ts
-import { mountProseMirrorDevtools } from "prosemirror-inspector/standalone";
+import { mountProseMirrorDevtools } from 'prosemirror-inspector/standalone'
 
-const panel = mountProseMirrorDevtools(container, { defaultPanel: "state" });
-panel.update({ defaultPanel: "history", theme: "dark" });
-panel.unmount();
+const panel = mountProseMirrorDevtools(container, { defaultPanel: 'state' })
+panel.update({ defaultPanel: 'history', theme: 'dark' })
+panel.unmount()
 ```
 
 The mount uses the shared panel and is inactive outside development. It does not attach an editor.
@@ -110,14 +110,14 @@ This React example renders the panel directly in the application. Matching panel
 available for Preact, Solid, Vue, Svelte, and Angular.
 
 ```tsx
-import { ProseMirrorDevtoolsPanel } from "prosemirror-inspector/react";
+import { ProseMirrorDevtoolsPanel } from 'prosemirror-inspector/react'
 
 export function EditorDevtools() {
   return (
     <aside style={{ height: 480 }}>
       <ProseMirrorDevtoolsPanel defaultPanel="state" />
     </aside>
-  );
+  )
 }
 ```
 
@@ -131,15 +131,15 @@ npm install --save-dev @tanstack/react-devtools
 ```
 
 ```tsx
-import { TanStackDevtools } from "@tanstack/react-devtools";
-import { createProseMirrorDevtoolsPlugin } from "prosemirror-inspector/react";
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { createProseMirrorDevtoolsPlugin } from 'prosemirror-inspector/react'
 
 const prosemirrorDevtools = createProseMirrorDevtoolsPlugin({
-  defaultOpen: false,
-});
+  defaultOpen: false
+})
 
 export function App() {
-  return <TanStackDevtools plugins={[prosemirrorDevtools]} />;
+  return <TanStackDevtools plugins={[prosemirrorDevtools]} />
 }
 ```
 

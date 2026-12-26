@@ -1,33 +1,32 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { Node as ProseMirrorNode } from 'prosemirror-model'
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 
-import { Node as ProseMirrorNode } from "prosemirror-model";
-
-import { restoreDocument } from "../../../core/snapshots";
-import { getRecordedTransactionDocument } from "../../../core/store/transaction-record";
-import type { RegisteredProseMirrorInstance, TransactionRecord } from "../../../core/types";
-import { formatDateTime, formatMs, formatTime } from "../../formatters";
-import { JsonTree } from "../../json-tree";
-import { useOptionalPanelInspection } from "../../panel-provider";
-import { cx, panelStyles } from "../../styles";
-import { Badge } from "../../ui/badge";
-import { ViewSwitch } from "../../ui/view-switch";
-import { ChangesView } from "../changes/changes-view";
-import { DocumentDiffView } from "../changes/document-diff-view";
-import { DispatchMarkers } from "../dispatch/dispatch-details";
-import { DispatchEffects } from "../dispatch/dispatch-effects";
-import { TransactionBadges } from "../dispatch/transaction-badges";
-import { DispatchHeadlineText, StepLine } from "./step-line";
+import { restoreDocument } from '../../../core/snapshots'
+import { getRecordedTransactionDocument } from '../../../core/store/transaction-record'
+import type { RegisteredProseMirrorInstance, TransactionRecord } from '../../../core/types'
+import { formatDateTime, formatMs, formatTime } from '../../formatters'
+import { JsonTree } from '../../json-tree'
+import { useOptionalPanelInspection } from '../../panel-provider'
+import { cx, panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { ViewSwitch } from '../../ui/view-switch'
+import { ChangesView } from '../changes/changes-view'
+import { DocumentDiffView } from '../changes/document-diff-view'
+import { DispatchMarkers } from '../dispatch/dispatch-details'
+import { DispatchEffects } from '../dispatch/dispatch-effects'
+import { TransactionBadges } from '../dispatch/transaction-badges'
+import { DispatchHeadlineText, StepLine } from './step-line'
 import {
   describeSelection,
   summarizeDispatch,
   summarizeTransactions,
   transactionOrigin,
-  type TransactionSummary,
-} from "./summarize-dispatch";
+  type TransactionSummary
+} from './summarize-dispatch'
 
 export interface HistoryDispatchInspectorProps {
-  instance: RegisteredProseMirrorInstance;
-  record: TransactionRecord;
+  instance: RegisteredProseMirrorInstance
+  record: TransactionRecord
 }
 
 function Field(props: { label: string; children: JSX.Element }): JSX.Element {
@@ -36,13 +35,13 @@ function Field(props: { label: string; children: JSX.Element }): JSX.Element {
       <dt>{props.label}</dt>
       <dd>{props.children}</dd>
     </>
-  );
+  )
 }
 
 function MetaValue(props: { value: unknown }): JSX.Element {
   return (
     <Show
-      when={props.value !== null && typeof props.value === "object"}
+      when={props.value !== null && typeof props.value === 'object'}
       fallback={
         <span class={panelStyles.pmStepSubject}>
           {JSON.stringify(props.value) ?? String(props.value)}
@@ -51,12 +50,12 @@ function MetaValue(props: { value: unknown }): JSX.Element {
     >
       <JsonTree defaultExpandedDepth={0} value={props.value} />
     </Show>
-  );
+  )
 }
 
 /** Lazy JSON behind a disclosure: the payload renders only once opened. */
 function JsonDisclosure(props: { label: string; children: () => JSX.Element }): JSX.Element {
-  const [open, setOpen] = createSignal(false);
+  const [open, setOpen] = createSignal(false)
   return (
     <details
       class={panelStyles.pmDisclosure}
@@ -65,17 +64,17 @@ function JsonDisclosure(props: { label: string; children: () => JSX.Element }): 
       <summary>{props.label}</summary>
       <Show when={open()}>{props.children()}</Show>
     </details>
-  );
+  )
 }
 
 function TransactionSection(props: {
-  record: TransactionRecord;
-  summary: TransactionSummary;
-  onPlugin?: ((key: string) => void) | undefined;
+  record: TransactionRecord
+  summary: TransactionSummary
+  onPlugin?: ((key: string) => void) | undefined
 }): JSX.Element {
-  const transaction = () => props.summary.transaction;
-  const origin = createMemo(() => transactionOrigin(props.record, transaction()));
-  const meta = createMemo(() => Object.entries(transaction().meta));
+  const transaction = () => props.summary.transaction
+  const origin = createMemo(() => transactionOrigin(props.record, transaction()))
+  const meta = createMemo(() => Object.entries(transaction().meta))
 
   return (
     <section aria-label={origin().label} class={panelStyles.pmSection}>
@@ -141,43 +140,43 @@ function TransactionSection(props: {
         </JsonDisclosure>
       </Show>
     </section>
-  );
+  )
 }
 
 export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): JSX.Element {
-  const [mode, setMode] = createSignal<"summary" | "changes">("summary");
-  const inspection = useOptionalPanelInspection();
-  const transactions = createMemo(() => summarizeTransactions(props.record));
-  const headline = createMemo(() => summarizeDispatch(props.record, transactions()));
-  const selectionBefore = createMemo(() => describeSelection(props.record.selectionBefore));
-  const selectionAfter = createMemo(() => describeSelection(props.record.selectionAfter));
+  const [mode, setMode] = createSignal<'summary' | 'changes'>('summary')
+  const inspection = useOptionalPanelInspection()
+  const transactions = createMemo(() => summarizeTransactions(props.record))
+  const headline = createMemo(() => summarizeDispatch(props.record, transactions()))
+  const selectionBefore = createMemo(() => describeSelection(props.record.selectionBefore))
+  const selectionAfter = createMemo(() => describeSelection(props.record.selectionAfter))
   /** The documents around the dispatch: kept in memory, else parsed from the recorded JSON. */
   const documents = createMemo(() => {
-    const schema = props.instance.view.state.schema;
-    const read = (phase: "before" | "after"): ProseMirrorNode | null => {
-      const kept = getRecordedTransactionDocument(props.record, phase);
-      if (kept) return kept;
+    const schema = props.instance.view.state.schema
+    const read = (phase: 'before' | 'after'): ProseMirrorNode | null => {
+      const kept = getRecordedTransactionDocument(props.record, phase)
+      if (kept) return kept
       try {
         return ProseMirrorNode.fromJSON(
           schema,
-          (phase === "before" ? props.record.docBefore : props.record.docAfter) as never,
-        );
+          (phase === 'before' ? props.record.docBefore : props.record.docAfter) as never
+        )
       } catch {
-        return null;
+        return null
       }
-    };
-    const before = read("before");
-    const after = read("after");
-    return before && after ? { before, after } : undefined;
-  });
-  const appended = () => props.record.transactions.filter(({ appended }) => appended).length;
+    }
+    const before = read('before')
+    const after = read('after')
+    return before && after ? { before, after } : undefined
+  })
+  const appended = () => props.record.transactions.filter(({ appended }) => appended).length
   const open = (panel: string): void => {
     inspection?.selectTransaction({
       instanceId: props.record.instanceId,
       id: props.record.id,
-      panel,
-    });
-  };
+      panel
+    })
+  }
 
   return (
     <section
@@ -197,18 +196,18 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
               title={formatDateTime(props.record.timestamp)}
             >
               {formatTime(props.record.timestamp)}
-            </time>{" "}
+            </time>{' '}
             · {formatMs(props.record.totalDuration)}
           </span>
         </div>
         <span class={panelStyles.pmSpacer} />
         <Show when={inspection}>
-          <button class={panelStyles.pmInlineAction} onClick={() => open("state")} type="button">
+          <button class={panelStyles.pmInlineAction} onClick={() => open('state')} type="button">
             Document
           </button>
           <button
             class={panelStyles.pmInlineAction}
-            onClick={() => open("performance")}
+            onClick={() => open('performance')}
             type="button"
           >
             Performance
@@ -231,13 +230,13 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
           label="Transaction inspection mode"
           onChange={setMode}
           options={[
-            { value: "summary", label: "Summary" },
-            { value: "changes", label: "Changes & mapping" },
+            { value: 'summary', label: 'Summary' },
+            { value: 'changes', label: 'Changes & mapping' }
           ]}
           value={mode()}
         />
       </div>
-      <Show when={mode() === "summary"} fallback={<ChangesView record={props.record} />}>
+      <Show when={mode() === 'summary'} fallback={<ChangesView record={props.record} />}>
         <aside aria-label="Transaction details">
           <Show when={props.record.error}>
             {(error) => <div class={panelStyles.pmWarning}>{error()}</div>}
@@ -272,7 +271,7 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
                   {props.record.transactions.length}
                   <Show when={appended() > 0}>
                     <span class={panelStyles.pmMuted}>
-                      {" "}
+                      {' '}
                       · 1 root, {appended()} appended by plugins
                     </span>
                   </Show>
@@ -288,8 +287,8 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
             fallback={
               <p class={panelStyles.pmSectionNote}>
                 {props.record.filtered
-                  ? "The root transaction was filtered before it could be applied."
-                  : "No applied transaction payload was observed for this dispatch."}
+                  ? 'The root transaction was filtered before it could be applied.'
+                  : 'No applied transaction payload was observed for this dispatch.'}
               </p>
             }
           >
@@ -307,5 +306,5 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
         </aside>
       </Show>
     </section>
-  );
+  )
 }

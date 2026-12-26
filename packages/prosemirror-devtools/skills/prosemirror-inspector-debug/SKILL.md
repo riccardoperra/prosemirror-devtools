@@ -2,7 +2,7 @@
 name: prosemirror-inspector-debug
 description: Diagnose unexpected behavior in an editor already connected to ProseMirror Inspector. Follow document, selection, dispatch, plugin, rendering or collaboration evidence without reconstructing the application from source first.
 metadata:
-  inspection-protocol: "1"
+  inspection-protocol: '1'
 ---
 
 # Diagnose a ProseMirror editor

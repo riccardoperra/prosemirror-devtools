@@ -1,34 +1,33 @@
-import { createMemo, Show, type JSX } from "solid-js";
+import { createMemo, Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../../styles";
-
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { createIdleValue } from "../../hooks/create-idle-value";
-import { useSelectedTransaction } from "../../hooks/use-selected-transaction";
-import { PluginPerformanceTable } from "./cumulative/plugin-performance-table";
-import { PerformanceDispatchInspector } from "./performance-dispatch-inspector";
-import { buildInitializationTimelineEntry, DispatchTimeline } from "./overview/dispatch-timeline";
-import { EmptyState } from "../../ui/empty-state";
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { createIdleValue } from '../../hooks/create-idle-value'
+import { useSelectedTransaction } from '../../hooks/use-selected-transaction'
+import { cx, panelStyles } from '../../styles'
+import { EmptyState } from '../../ui/empty-state'
+import { PluginPerformanceTable } from './cumulative/plugin-performance-table'
+import { buildInitializationTimelineEntry, DispatchTimeline } from './overview/dispatch-timeline'
+import { PerformanceDispatchInspector } from './performance-dispatch-inspector'
 
 export interface PerformanceViewProps {
-  instance: RegisteredProseMirrorInstance;
-  detailThresholdMs: number | undefined;
-  frameBudgetMs: number;
+  instance: RegisteredProseMirrorInstance
+  detailThresholdMs: number | undefined
+  frameBudgetMs: number
 }
 
 export function PerformanceView(props: PerformanceViewProps): JSX.Element {
-  const records = createMemo(() => props.instance.transactions);
-  const selection = useSelectedTransaction(records);
+  const records = createMemo(() => props.instance.transactions)
+  const selection = useSelectedTransaction(records)
   const view = createIdleValue(() => ({
     instance: props.instance,
     records: records(),
     selected: selection.record(),
-    selectedId: selection.selectedId(),
-  }));
-  const initialization = createMemo(() => buildInitializationTimelineEntry(view().instance));
+    selectedId: selection.selectedId()
+  }))
+  const initialization = createMemo(() => buildInitializationTimelineEntry(view().instance))
   const hasPerformanceData = createMemo(
-    () => view().records.length > 0 || initialization() !== null,
-  );
+    () => view().records.length > 0 || initialization() !== null
+  )
 
   return (
     <Show
@@ -61,5 +60,5 @@ export function PerformanceView(props: PerformanceViewProps): JSX.Element {
         </div>
       </div>
     </Show>
-  );
+  )
 }

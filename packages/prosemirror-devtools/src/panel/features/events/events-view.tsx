@@ -1,14 +1,14 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from 'solid-js'
 
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { formatMs } from "../../formatters";
-import { cx, panelStyles } from "../../styles";
-import { ResizableSplit } from "../../ui/resizable-split";
-import { EventDetails, EventStatusBadge } from "./event-details";
-import { eventSource, useEvents, type EventStatus } from "./use-events";
-import type { DevtoolsDiagnosticEvent } from "../../../core/diagnostics";
-import { useOptionalPanelContext } from "../../panel-provider";
-import { EmptyState } from "../../ui/empty-state";
+import type { DevtoolsDiagnosticEvent } from '../../../core/diagnostics'
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { formatMs } from '../../formatters'
+import { useOptionalPanelContext } from '../../panel-provider'
+import { cx, panelStyles } from '../../styles'
+import { EmptyState } from '../../ui/empty-state'
+import { ResizableSplit } from '../../ui/resizable-split'
+import { EventDetails, EventStatusBadge } from './event-details'
+import { eventSource, useEvents, type EventStatus } from './use-events'
 
 const SETUP_EXAMPLE = `const session = createProseMirrorDevtoolsSession({
   id: "editor",
@@ -19,12 +19,12 @@ const state = EditorState.create({
   plugins: session.instrumentPlugins(plugins),
 });
 const view = new EditorView(element, { state });
-session.attach(view);`;
+session.attach(view);`
 
 const COMMAND_EXAMPLE = `const run = () => toggleBold(view.state, view.dispatch, view);
 session.diagnostics
   ? session.diagnostics.traceCommand("Bold", run)
-  : run();`;
+  : run();`
 
 function EventsSetup(): JSX.Element {
   return (
@@ -44,16 +44,16 @@ function EventsSetup(): JSX.Element {
         retained.
       </p>
     </div>
-  );
+  )
 }
 
 export function EventsView(props: { instance: RegisteredProseMirrorInstance }): JSX.Element {
-  const events = useEvents(() => props.instance);
-  const panelContext = useOptionalPanelContext();
-  const inspection = panelContext?.inspection;
-  const data = panelContext?.data.data;
-  const retainedDispatch = (dispatch: DevtoolsDiagnosticEvent["dispatches"][number]) => {
-    const target = data?.instance(dispatch.instanceId)();
+  const events = useEvents(() => props.instance)
+  const panelContext = useOptionalPanelContext()
+  const inspection = panelContext?.inspection
+  const data = panelContext?.data.data
+  const retainedDispatch = (dispatch: DevtoolsDiagnosticEvent['dispatches'][number]) => {
+    const target = data?.instance(dispatch.instanceId)()
     return target?.transactions.find(
       (record) =>
         record.id === dispatch.id &&
@@ -61,9 +61,9 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
           ? record.sessionId === dispatch.sessionId
           : target.view === props.instance.view) &&
         (dispatch.generation === undefined ||
-          dispatch.generation === target.inspection?.target.generation),
-    );
-  };
+          dispatch.generation === target.inspection?.target.generation)
+    )
+  }
 
   return (
     <Show when={events.controller()} fallback={<EventsSetup />}>
@@ -93,8 +93,8 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
               aria-label="Search events and commands"
               class={panelStyles.pmSearch}
               onInput={(event) => {
-                events.setQuery(event.currentTarget.value);
-                events.followLatest();
+                events.setQuery(event.currentTarget.value)
+                events.followLatest()
               }}
               placeholder="Search handler, command, plugin…"
               value={events.query()}
@@ -104,8 +104,8 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
                 aria-label="Filter event source"
                 class={panelStyles.pmSearch}
                 onChange={(event) => {
-                  events.setPlugin(event.currentTarget.value);
-                  events.followLatest();
+                  events.setPlugin(event.currentTarget.value)
+                  events.followLatest()
                 }}
                 value={events.plugin()}
               >
@@ -119,8 +119,8 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
                 aria-label="Filter handled status"
                 class={panelStyles.pmSearch}
                 onChange={(event) => {
-                  events.setStatus(event.currentTarget.value as EventStatus | "");
-                  events.followLatest();
+                  events.setStatus(event.currentTarget.value as EventStatus | '')
+                  events.followLatest()
                 }}
                 value={events.status()}
               >
@@ -152,10 +152,10 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
             fallback={
               <EmptyState>
                 {events.events().length > 0
-                  ? "No calls match these filters."
+                  ? 'No calls match these filters.'
                   : events.uninstrumented()
-                    ? "No traced commands recorded. Handler calls are not captured in this session."
-                    : "No calls recorded. Use the editor’s keys, paste, or a named command. No transaction is required."}
+                    ? 'No traced commands recorded. Handler calls are not captured in this session.'
+                    : 'No calls recorded. Use the editor’s keys, paste, or a named command. No transaction is required.'}
               </EmptyState>
             }
           >
@@ -178,7 +178,7 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
                         </span>
                         <span class={panelStyles.pmRowDetail}>
                           {eventSource(event)}
-                          {event.parentId === null ? "" : ` · parent #${event.parentId}`}
+                          {event.parentId === null ? '' : ` · parent #${event.parentId}`}
                         </span>
                       </span>
                       <span class={panelStyles.pmRowAside}>
@@ -233,8 +233,8 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
                           inspection.selectTransaction({
                             instanceId: dispatch.instanceId,
                             id: dispatch.id,
-                            panel: "history",
-                          });
+                            panel: 'history'
+                          })
                       }
                     : undefined
                 }
@@ -245,5 +245,5 @@ export function EventsView(props: { instance: RegisteredProseMirrorInstance }): 
         </div>
       </ResizableSplit>
     </Show>
-  );
+  )
 }

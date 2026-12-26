@@ -1,10 +1,10 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { memo } from "react";
+import { mergeAttributes, Node } from '@tiptap/core'
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
+import { memo } from 'react'
 
-import { TextField } from "../../ui/fields";
-import { setStatus, updateMeta } from "../commands";
-import { nodeNames } from "../document";
+import { TextField } from '../../ui/fields'
+import { setStatus, updateMeta } from '../commands'
+import { nodeNames } from '../document'
 import {
   currencies,
   invoiceStatuses,
@@ -12,14 +12,14 @@ import {
   transitions,
   type Currency,
   type InvoiceMeta,
-  type InvoiceStatus,
-} from "../model";
-import { textAttribute } from "./attributes";
-import { sameNodeAndSelection } from "./memo";
+  type InvoiceStatus
+} from '../model'
+import { textAttribute } from './attributes'
+import { sameNodeAndSelection } from './memo'
 
 function InvoiceMetaView({ node, editor }: ReactNodeViewProps) {
-  const meta = node.attrs as InvoiceMeta;
-  const locked = isLocked(meta.status);
+  const meta = node.attrs as InvoiceMeta
+  const locked = isLocked(meta.status)
   return (
     <NodeViewWrapper className="invoice-meta" contentEditable={false}>
       <div className="invoice-title">
@@ -86,25 +86,25 @@ function InvoiceMetaView({ node, editor }: ReactNodeViewProps) {
         </label>
       </div>
     </NodeViewWrapper>
-  );
+  )
 }
 
 export const InvoiceMetaNode = Node.create({
   name: nodeNames.meta,
-  group: "section",
+  group: 'section',
   atom: true,
   selectable: false,
   addAttributes: () => ({
-    number: textAttribute("number", ""),
-    issueDate: textAttribute("issueDate", ""),
-    dueDate: textAttribute("dueDate", ""),
-    currency: textAttribute("currency", "EUR"),
-    status: textAttribute("status", invoiceStatuses[0]),
+    number: textAttribute('number', ''),
+    issueDate: textAttribute('issueDate', ''),
+    dueDate: textAttribute('dueDate', ''),
+    currency: textAttribute('currency', 'EUR'),
+    status: textAttribute('status', invoiceStatuses[0])
   }),
-  parseHTML: () => [{ tag: "header[data-type=invoice-meta]" }],
+  parseHTML: () => [{ tag: 'header[data-type=invoice-meta]' }],
   renderHTML: ({ HTMLAttributes }) => [
-    "header",
-    mergeAttributes(HTMLAttributes, { "data-type": "invoice-meta" }),
+    'header',
+    mergeAttributes(HTMLAttributes, { 'data-type': 'invoice-meta' })
   ],
-  addNodeView: () => ReactNodeViewRenderer(memo(InvoiceMetaView, sameNodeAndSelection)),
-});
+  addNodeView: () => ReactNodeViewRenderer(memo(InvoiceMetaView, sameNodeAndSelection))
+})

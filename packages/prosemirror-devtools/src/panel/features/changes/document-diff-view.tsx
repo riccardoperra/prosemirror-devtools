@@ -1,18 +1,18 @@
-import type { Node as ProseMirrorNode } from "prosemirror-model";
-import { createMemo, For, Show, type JSX } from "solid-js";
+import type { Node as ProseMirrorNode } from 'prosemirror-model'
+import { createMemo, For, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../styles";
-import { Badge } from "../../ui/badge";
-import { diffDocuments } from "./document-diff";
+import { panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { diffDocuments } from './document-diff'
 
-const MARKERS = { same: " ", add: "+", del: "−", fold: " " } as const;
+const MARKERS = { same: ' ', add: '+', del: '−', fold: ' ' } as const
 
 /** What a dispatch changed in the document, as a folded JSON diff. */
 export function DocumentDiffView(props: {
-  before: ProseMirrorNode;
-  after: ProseMirrorNode;
+  before: ProseMirrorNode
+  after: ProseMirrorNode
 }): JSX.Element {
-  const diff = createMemo(() => diffDocuments(props.before, props.after));
+  const diff = createMemo(() => diffDocuments(props.before, props.after))
 
   return (
     <section aria-label="Document changes" class={panelStyles.pmSection}>
@@ -41,16 +41,16 @@ export function DocumentDiffView(props: {
                 class={panelStyles.pmDiffLine}
                 data-kind={line.kind}
                 role="listitem"
-                style={{ "--pm-diff-depth": line.depth } as JSX.CSSProperties}
+                style={{ '--pm-diff-depth': line.depth } as JSX.CSSProperties}
                 title={line.full}
               >
                 <span aria-hidden="true" class={panelStyles.pmDiffMarker}>
                   {MARKERS[line.kind]}
                 </span>
                 <span class={panelStyles.pmDiffText}>
-                  <Show when={line.kind === "add" || line.kind === "del"}>
+                  <Show when={line.kind === 'add' || line.kind === 'del'}>
                     <span class={panelStyles.pmVisuallyHidden}>
-                      {line.kind === "add" ? "added " : "removed "}
+                      {line.kind === 'add' ? 'added ' : 'removed '}
                     </span>
                   </Show>
                   <Show when={line.highlight} fallback={line.text}>
@@ -80,5 +80,5 @@ export function DocumentDiffView(props: {
         </div>
       </Show>
     </section>
-  );
+  )
 }

@@ -1,28 +1,29 @@
-import { RecordingInspector } from "prosemirror-inspector/recordings-panel";
-import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { RecordingInspector } from 'prosemirror-inspector/recordings-panel'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { createComponent } from 'solid-js'
+import { render } from 'solid-js/web'
 
-import { viewedRecording } from "./actions";
-import "./recording-dialog.css";
+import { viewedRecording } from './actions'
+
+import './recording-dialog.css'
 
 /**
  * Renders the exported Solid component rather than mountProseMirrorRecordingInspector, because that
  * mount is inert outside development and the Pages showcase is a production build.
  */
 export function RecordingDialog() {
-  const recording = useSyncExternalStore(viewedRecording.subscribe, viewedRecording.get);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const body = useRef<HTMLDivElement>(null);
+  const recording = useSyncExternalStore(viewedRecording.subscribe, viewedRecording.get)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const element = body.current;
-    if (!recording || !element) return;
-    dialog.current?.showModal();
+    const element = body.current
+    if (!recording || !element) return
+    dialog.current?.showModal()
     return render(
       () => createComponent(RecordingInspector, { recording, styleTarget: document }),
-      element,
-    );
-  }, [recording]);
+      element
+    )
+  }, [recording])
   return (
     <dialog
       ref={dialog}
@@ -40,5 +41,5 @@ export function RecordingDialog() {
       </header>
       <div ref={body} className="recording-dialog-body" />
     </dialog>
-  );
+  )
 }

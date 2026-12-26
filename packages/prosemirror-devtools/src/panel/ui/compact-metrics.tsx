@@ -1,16 +1,16 @@
-import { For, Show, type JSX } from "solid-js";
+import { For, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../styles";
+import { panelStyles } from '../styles'
 
 export interface CompactMetric {
-  label: string;
-  value: string;
-  detail?: string;
+  label: string
+  value: string
+  detail?: string
 }
 
 export interface CompactMetricsProps {
-  label: string;
-  metrics: readonly CompactMetric[];
+  label: string
+  metrics: readonly CompactMetric[]
 }
 
 export function CompactMetrics(props: CompactMetricsProps): JSX.Element {
@@ -29,5 +29,5 @@ export function CompactMetrics(props: CompactMetricsProps): JSX.Element {
         )}
       </For>
     </section>
-  );
+  )
 }

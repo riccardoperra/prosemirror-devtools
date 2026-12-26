@@ -1,25 +1,25 @@
-import { createComponent, type JSX } from "solid-js";
-import { createSolidPlugin, type DevtoolsPanelProps } from "@tanstack/devtools-utils/solid";
+import { createSolidPlugin, type DevtoolsPanelProps } from '@tanstack/devtools-utils/solid'
+import { createComponent, type JSX } from 'solid-js'
 
-import { resolveProseMirrorDevtoolsPluginMetadata } from "../panel-props";
-import type { CreateProseMirrorDevtoolsPluginOptions } from "../types";
-import { ProseMirrorDevtoolsPanel, resolveProseMirrorDevtoolsSolidProps } from "./panel";
+import { resolveProseMirrorDevtoolsPluginMetadata } from '../panel-props'
+import type { CreateProseMirrorDevtoolsPluginOptions } from '../types'
+import { ProseMirrorDevtoolsPanel, resolveProseMirrorDevtoolsSolidProps } from './panel'
 
-export type ProseMirrorDevtoolsSolidPlugin = ReturnType<ReturnType<typeof createSolidPlugin>[0]>;
+export type ProseMirrorDevtoolsSolidPlugin = ReturnType<ReturnType<typeof createSolidPlugin>[0]>
 
 export function createProseMirrorDevtoolsPlugin(
-  options: CreateProseMirrorDevtoolsPluginOptions = {},
+  options: CreateProseMirrorDevtoolsPluginOptions = {}
 ): ProseMirrorDevtoolsSolidPlugin {
   const Component = (hostProps: DevtoolsPanelProps): JSX.Element =>
     createComponent(
       ProseMirrorDevtoolsPanel,
-      resolveProseMirrorDevtoolsSolidProps(options, hostProps),
-    );
+      resolveProseMirrorDevtoolsSolidProps(options, hostProps)
+    )
   const config: Parameters<typeof createSolidPlugin>[0] = {
     Component,
-    ...resolveProseMirrorDevtoolsPluginMetadata(options),
-  };
+    ...resolveProseMirrorDevtoolsPluginMetadata(options)
+  }
 
-  const [Plugin] = createSolidPlugin(config);
-  return Plugin();
+  const [Plugin] = createSolidPlugin(config)
+  return Plugin()
 }

@@ -1,11 +1,11 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 
-import { mapRecordedPosition } from "../../../core/transaction-changes";
-import type { TransactionRecord } from "../../../core/types";
-import { JsonTree } from "../../json-tree";
-import { cx, panelStyles } from "../../styles";
-import { Badge } from "../../ui/badge";
-import { EmptyState } from "../../ui/empty-state";
+import { mapRecordedPosition } from '../../../core/transaction-changes'
+import type { TransactionRecord } from '../../../core/types'
+import { JsonTree } from '../../json-tree'
+import { cx, panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { EmptyState } from '../../ui/empty-state'
 
 export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
   const steps = createMemo(() =>
@@ -14,31 +14,31 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
         transactionIndex: transaction.index,
         appended: transaction.appended,
         step,
-        json: transaction.steps[step.index],
-      })),
-    ),
-  );
-  const [selected, setSelected] = createSignal(0);
-  const [probe, setProbe] = createSignal<{ record: TransactionRecord; value: string }>();
-  const [association, setAssociation] = createSignal<-1 | 1>(1);
-  const positionText = createMemo(() => (probe()?.record === props.record ? probe()!.value : "0"));
-  const position = createMemo(() => (positionText().trim() ? Number(positionText()) : NaN));
-  const mapped = createMemo(() => mapRecordedPosition(props.record, position(), association()));
-  const selectedIndex = createMemo(() => Math.max(0, Math.min(selected(), steps().length - 1)));
-  const current = createMemo(() => steps()[selectedIndex()]);
+        json: transaction.steps[step.index]
+      }))
+    )
+  )
+  const [selected, setSelected] = createSignal(0)
+  const [probe, setProbe] = createSignal<{ record: TransactionRecord; value: string }>()
+  const [association, setAssociation] = createSignal<-1 | 1>(1)
+  const positionText = createMemo(() => (probe()?.record === props.record ? probe()!.value : '0'))
+  const position = createMemo(() => (positionText().trim() ? Number(positionText()) : NaN))
+  const mapped = createMemo(() => mapRecordedPosition(props.record, position(), association()))
+  const selectedIndex = createMemo(() => Math.max(0, Math.min(selected(), steps().length - 1)))
+  const current = createMemo(() => steps()[selectedIndex()])
   const change = createMemo(() =>
-    props.record.applicationStatus === "applied" ? current()?.step.change : undefined,
-  );
+    props.record.applicationStatus === 'applied' ? current()?.step.change : undefined
+  )
 
   return (
     <section aria-label="Changes and mapping">
       <Show
-        when={props.record.applicationStatus === "applied"}
+        when={props.record.applicationStatus === 'applied'}
         fallback={
           <EmptyState>
-            {props.record.applicationStatus === "filtered"
-              ? "This dispatch was filtered. No steps were applied."
-              : "Applied steps were not observed for this custom dispatch. Position mapping is unavailable."}
+            {props.record.applicationStatus === 'filtered'
+              ? 'This dispatch was filtered. No steps were applied.'
+              : 'Applied steps were not observed for this custom dispatch. Position mapping is unavailable.'}
           </EmptyState>
         }
       >
@@ -47,15 +47,15 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
           fallback={
             <EmptyState>
               {props.record.stepCount === 0
-                ? "This dispatch contains no document steps."
-                : "This record has no captured step maps. Record a new dispatch to inspect its changes."}
+                ? 'This dispatch contains no document steps.'
+                : 'This record has no captured step maps. Record a new dispatch to inspect its changes.'}
             </EmptyState>
           }
         >
           <div class={panelStyles.pmPaneHeader}>
             <span class={panelStyles.pmPaneTitle}>Position probe</span>
             <label>
-              Before dispatch{" "}
+              Before dispatch{' '}
               <input
                 aria-label="Position before dispatch"
                 class={cx(panelStyles.pmSearch, panelStyles.pmNumberInput)}
@@ -73,7 +73,7 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
               aria-label="Position association"
               class={panelStyles.pmInstanceSelect}
               value={association()}
-              onChange={(event) => setAssociation(event.currentTarget.value === "-1" ? -1 : 1)}
+              onChange={(event) => setAssociation(event.currentTarget.value === '-1' ? -1 : 1)}
             >
               <option value="-1">Before inserted content (−1)</option>
               <option value="1">After inserted content (+1)</option>
@@ -92,7 +92,7 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
                     {position()} → {mapping().result.pos}
                   </Badge>
                   <Badge>
-                    {mapping().result.deleted ? "associated token deleted" : "position preserved"}
+                    {mapping().result.deleted ? 'associated token deleted' : 'position preserved'}
                   </Badge>
                   <Show when={mapping().result.deletedAcross}>
                     <Badge>deleted across</Badge>
@@ -127,7 +127,7 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
                         <td
                           title={`Deleted before: ${entry.result.deletedBefore}; after: ${entry.result.deletedAfter}; across: ${entry.result.deletedAcross}`}
                         >
-                          {entry.result.deleted ? "yes" : "no"}
+                          {entry.result.deleted ? 'yes' : 'no'}
                         </td>
                       </tr>
                     )}
@@ -147,7 +147,7 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
               <For each={steps()}>
                 {(entry, index) => (
                   <option value={index()}>
-                    {entry.appended ? "Appended" : "Root"} {entry.transactionIndex + 1} · step{" "}
+                    {entry.appended ? 'Appended' : 'Root'} {entry.transactionIndex + 1} · step{' '}
                     {entry.step.index + 1}
                   </option>
                 )}
@@ -202,7 +202,7 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
                       <section>
                         <div class={panelStyles.pmDetailHeading}>
                           <span class={panelStyles.pmSectionTitle}>
-                            {diff().kind === "document" ? "Document before" : "Removed / previous"}
+                            {diff().kind === 'document' ? 'Document before' : 'Removed / previous'}
                           </span>
                           <Badge>
                             {diff().from}–{diff().oldTo}
@@ -213,7 +213,7 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
                       <section>
                         <div class={panelStyles.pmDetailHeading}>
                           <span class={panelStyles.pmSectionTitle}>
-                            {diff().kind === "document" ? "Document after" : "Inserted / next"}
+                            {diff().kind === 'document' ? 'Document after' : 'Inserted / next'}
                           </span>
                           <Badge>
                             {diff().from}–{diff().newTo}
@@ -234,5 +234,5 @@ export function ChangesView(props: { record: TransactionRecord }): JSX.Element {
         </Show>
       </Show>
     </section>
-  );
+  )
 }

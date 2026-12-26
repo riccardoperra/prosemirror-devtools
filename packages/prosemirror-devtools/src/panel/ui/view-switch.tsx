@@ -1,12 +1,12 @@
-import { Index, type JSX } from "solid-js";
+import { Index, type JSX } from 'solid-js'
 
-import { panelStyles } from "../styles";
+import { panelStyles } from '../styles'
 
 export interface ViewSwitchOption<T extends string> {
-  readonly value: T;
-  readonly label: JSX.Element;
+  readonly value: T
+  readonly label: JSX.Element
   /** Accessible name when the visible label is not descriptive enough. */
-  readonly ariaLabel?: string;
+  readonly ariaLabel?: string
 }
 
 /**
@@ -14,11 +14,11 @@ export interface ViewSwitchOption<T extends string> {
  */
 export function ViewSwitch<T extends string>(props: {
   /** Accessible name of the group. */
-  label: string;
-  value: T;
-  options: readonly ViewSwitchOption<T>[];
-  onChange: (value: T) => void;
-  disabled?: boolean;
+  label: string
+  value: T
+  options: readonly ViewSwitchOption<T>[]
+  onChange: (value: T) => void
+  disabled?: boolean
 }): JSX.Element {
   return (
     <div aria-label={props.label} class={panelStyles.pmViewSwitch} role="group">
@@ -38,5 +38,5 @@ export function ViewSwitch<T extends string>(props: {
         )}
       </Index>
     </div>
-  );
+  )
 }

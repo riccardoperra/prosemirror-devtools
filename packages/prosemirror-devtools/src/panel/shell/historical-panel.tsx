@@ -1,34 +1,34 @@
-import { createMemo, For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from 'solid-js'
 
-import type { InspectionQuery } from "../../inspection/types";
-import type { ProseMirrorDevtoolsTab } from "../panel.types";
-import { usePanelInspection } from "../panel-provider";
-import { JsonTree } from "../json-tree";
-import { panelStyles } from "../styles";
-import { InspectionReadout } from "../ui/inspection-readout";
+import type { InspectionQuery } from '../../inspection/types'
+import { JsonTree } from '../json-tree'
+import { usePanelInspection } from '../panel-provider'
+import type { ProseMirrorDevtoolsTab } from '../panel.types'
+import { panelStyles } from '../styles'
+import { InspectionReadout } from '../ui/inspection-readout'
 
 const historicalQueries: Partial<
   Record<ProseMirrorDevtoolsTab, readonly { label: string; query: InspectionQuery }[]>
 > = {
   state: [
-    { label: "Historical document", query: { kind: "document" } },
-    { label: "Historical selection", query: { kind: "selection" } },
+    { label: 'Historical document', query: { kind: 'document' } },
+    { label: 'Historical selection', query: { kind: 'selection' } }
   ],
-  selection: [{ label: "Historical selection", query: { kind: "selection" } }],
-  schema: [{ label: "Historical schema", query: { kind: "schema" } }],
+  selection: [{ label: 'Historical selection', query: { kind: 'selection' } }],
+  schema: [{ label: 'Historical schema', query: { kind: 'schema' } }],
   plugins: [
-    { label: "Historical plugin state", query: { kind: "plugins" } },
-    { label: "Captured inspector projections", query: { kind: "contributions" } },
+    { label: 'Historical plugin state', query: { kind: 'plugins' } },
+    { label: 'Captured inspector projections', query: { kind: 'contributions' } }
   ],
   decorations: [
-    { label: "Historical decorations", query: { kind: "decorations" } },
-    { label: "Historical NodeViews", query: { kind: "nodeViews" } },
-  ],
-};
+    { label: 'Historical decorations', query: { kind: 'decorations' } },
+    { label: 'Historical NodeViews', query: { kind: 'nodeViews' } }
+  ]
+}
 
 export function HistoricalPanel(props: { panel: ProseMirrorDevtoolsTab }): JSX.Element {
-  const inspection = usePanelInspection();
-  const queries = createMemo(() => historicalQueries[props.panel] ?? []);
+  const inspection = usePanelInspection()
+  const queries = createMemo(() => historicalQueries[props.panel] ?? [])
   return (
     <div class={panelStyles.pmScroll}>
       <p class={panelStyles.pmPerformanceNote}>
@@ -37,7 +37,7 @@ export function HistoricalPanel(props: { panel: ProseMirrorDevtoolsTab }): JSX.E
       </p>
       <For each={queries()}>
         {({ label, query }) => {
-          const result = createMemo(() => inspection.read(query));
+          const result = createMemo(() => inspection.read(query))
           return (
             <Show
               when={result()}
@@ -49,10 +49,10 @@ export function HistoricalPanel(props: { panel: ProseMirrorDevtoolsTab }): JSX.E
             >
               {(value) => <InspectionReadout label={label} result={value()} />}
             </Show>
-          );
+          )
         }}
       </For>
-      <Show when={props.panel === "plugins" && inspection.transaction()}>
+      <Show when={props.panel === 'plugins' && inspection.transaction()}>
         <section aria-label="Captured plugin hook timings" class={panelStyles.pmSection}>
           <div class={panelStyles.pmDetailHeading}>
             <span class={panelStyles.pmSectionTitle}>Captured plugin hook timings</span>
@@ -61,5 +61,5 @@ export function HistoricalPanel(props: { panel: ProseMirrorDevtoolsTab }): JSX.E
         </section>
       </Show>
     </div>
-  );
+  )
 }

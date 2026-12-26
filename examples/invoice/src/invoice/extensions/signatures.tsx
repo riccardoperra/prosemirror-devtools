@@ -1,32 +1,32 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { memo } from "react";
+import { mergeAttributes, Node } from '@tiptap/core'
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
+import { memo } from 'react'
 
-import { traceCommand } from "../../devtools/session";
-import { nodeNames } from "../document";
-import { formatDate } from "../model";
-import { useInvoiceView } from "../view-context";
-import { textAttribute } from "./attributes";
-import { sameNodeAndSelection } from "./memo";
+import { traceCommand } from '../../devtools/session'
+import { nodeNames } from '../document'
+import { formatDate } from '../model'
+import { useInvoiceView } from '../view-context'
+import { textAttribute } from './attributes'
+import { sameNodeAndSelection } from './memo'
 
 export const Signatures = Node.create({
   name: nodeNames.signatures,
-  group: "section",
+  group: 'section',
   content: `${nodeNames.signature}+`,
   isolating: true,
-  parseHTML: () => [{ tag: "div[data-type=signatures]" }],
+  parseHTML: () => [{ tag: 'div[data-type=signatures]' }],
   renderHTML: ({ HTMLAttributes }) => [
-    "div",
-    mergeAttributes(HTMLAttributes, { "data-type": "signatures", class: "signatures" }),
-    0,
-  ],
-});
+    'div',
+    mergeAttributes(HTMLAttributes, { 'data-type': 'signatures', class: 'signatures' }),
+    0
+  ]
+})
 
 function SignatureView({ node, editor, updateAttributes, selected }: ReactNodeViewProps) {
-  const { editable } = useInvoiceView();
-  const { role, name, signedAt } = node.attrs as { role: string; name: string; signedAt: string };
+  const { editable } = useInvoiceView()
+  const { role, name, signedAt } = node.attrs as { role: string; name: string; signedAt: string }
   return (
-    <NodeViewWrapper className={selected ? "signature is-selected" : "signature"}>
+    <NodeViewWrapper className={selected ? 'signature is-selected' : 'signature'}>
       <div className="signature-line">
         {signedAt ? <span className="signature-ink">{name}</span> : null}
       </div>
@@ -41,8 +41,8 @@ function SignatureView({ node, editor, updateAttributes, selected }: ReactNodeVi
             type="button"
             disabled={!editable}
             onClick={() =>
-              traceCommand(editor, "Sign", () =>
-                updateAttributes({ signedAt: new Date().toISOString().slice(0, 10) }),
+              traceCommand(editor, 'Sign', () =>
+                updateAttributes({ signedAt: new Date().toISOString().slice(0, 10) })
               )
             }
           >
@@ -51,21 +51,21 @@ function SignatureView({ node, editor, updateAttributes, selected }: ReactNodeVi
         )}
       </div>
     </NodeViewWrapper>
-  );
+  )
 }
 
 export const Signature = Node.create({
   name: nodeNames.signature,
   atom: true,
   addAttributes: () => ({
-    role: textAttribute("role", ""),
-    name: textAttribute("name", ""),
-    signedAt: textAttribute("signedAt", ""),
+    role: textAttribute('role', ''),
+    name: textAttribute('name', ''),
+    signedAt: textAttribute('signedAt', '')
   }),
-  parseHTML: () => [{ tag: "div[data-type=signature]" }],
+  parseHTML: () => [{ tag: 'div[data-type=signature]' }],
   renderHTML: ({ HTMLAttributes }) => [
-    "div",
-    mergeAttributes(HTMLAttributes, { "data-type": "signature" }),
+    'div',
+    mergeAttributes(HTMLAttributes, { 'data-type': 'signature' })
   ],
-  addNodeView: () => ReactNodeViewRenderer(memo(SignatureView, sameNodeAndSelection)),
-});
+  addNodeView: () => ReactNodeViewRenderer(memo(SignatureView, sameNodeAndSelection))
+})

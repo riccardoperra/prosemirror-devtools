@@ -1,88 +1,88 @@
-import { createEffect, createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 
-import type { DevtoolsTheme } from "../core/types";
-import type { InspectionQuery, InspectionReadPoint, InspectionResult } from "../inspection/types";
-import { resolveInspectionLimits, serializeInspectionValue } from "../inspection/serialization";
-import { createProseMirrorRecordingClient } from "../recordings/client";
-import type { ProseMirrorRecording } from "../recordings/types";
-import { useResolvedTheme } from "./hooks/use-resolved-theme";
-import type { ProseMirrorDevtoolsPanelStyle } from "./panel.types";
-import { cx, ensurePanelStyles, panelStyles } from "./styles";
-import { ViewSwitch } from "./ui/view-switch";
-import { Badge } from "./ui/badge";
-import { CopyDiagnosticContext } from "./ui/copy-diagnostic-context";
-import { InspectionReadout } from "./ui/inspection-readout";
-import { EmptyState } from "./ui/empty-state";
+import type { DevtoolsTheme } from '../core/types'
+import { resolveInspectionLimits, serializeInspectionValue } from '../inspection/serialization'
+import type { InspectionQuery, InspectionReadPoint, InspectionResult } from '../inspection/types'
+import { createProseMirrorRecordingClient } from '../recordings/client'
+import type { ProseMirrorRecording } from '../recordings/types'
+import { useResolvedTheme } from './hooks/use-resolved-theme'
+import type { ProseMirrorDevtoolsPanelStyle } from './panel.types'
+import { cx, ensurePanelStyles, panelStyles } from './styles'
+import { Badge } from './ui/badge'
+import { CopyDiagnosticContext } from './ui/copy-diagnostic-context'
+import { EmptyState } from './ui/empty-state'
+import { InspectionReadout } from './ui/inspection-readout'
+import { ViewSwitch } from './ui/view-switch'
 
 export interface RecordingInspectorProps {
-  recording: ProseMirrorRecording;
-  theme?: DevtoolsTheme;
-  className?: string;
-  style?: ProseMirrorDevtoolsPanelStyle;
-  styleTarget?: Document;
+  recording: ProseMirrorRecording
+  theme?: DevtoolsTheme
+  className?: string
+  style?: ProseMirrorDevtoolsPanelStyle
+  styleTarget?: Document
 }
 
-type RecordingQueryKind = Exclude<InspectionQuery["kind"], "contribution">;
+type RecordingQueryKind = Exclude<InspectionQuery['kind'], 'contribution'>
 const queries: readonly { kind: RecordingQueryKind; title: string }[] = [
-  { kind: "document", title: "Document" },
-  { kind: "selection", title: "Selection" },
-  { kind: "transaction", title: "Dispatch details" },
-  { kind: "contributions", title: "Inspector projections" },
-  { kind: "transactions", title: "Dispatch summaries" },
-  { kind: "schema", title: "Schema" },
-  { kind: "plugins", title: "Plugins" },
-  { kind: "events", title: "Events" },
-  { kind: "decorations", title: "Decorations" },
-  { kind: "nodeViews", title: "NodeViews" },
-  { kind: "capabilities", title: "Capabilities" },
-];
+  { kind: 'document', title: 'Document' },
+  { kind: 'selection', title: 'Selection' },
+  { kind: 'transaction', title: 'Dispatch details' },
+  { kind: 'contributions', title: 'Inspector projections' },
+  { kind: 'transactions', title: 'Dispatch summaries' },
+  { kind: 'schema', title: 'Schema' },
+  { kind: 'plugins', title: 'Plugins' },
+  { kind: 'events', title: 'Events' },
+  { kind: 'decorations', title: 'Decorations' },
+  { kind: 'nodeViews', title: 'NodeViews' },
+  { kind: 'capabilities', title: 'Capabilities' }
+]
 
 /** Read-only recording UI. Every evidence read uses its isolated offline query client. */
 export function RecordingInspector(props: RecordingInspectorProps): JSX.Element {
-  const ownerDocument = (): Document => props.styleTarget ?? document;
-  createEffect(() => ensurePanelStyles(ownerDocument()));
-  const theme = useResolvedTheme(() => props.theme ?? "system", ownerDocument);
-  const recording = createMemo(() => props.recording);
-  const client = createMemo(() => createProseMirrorRecordingClient(recording()));
-  const [selectedPoint, setSelectedPoint] = createSignal("current");
-  const [phase, setPhase] = createSignal<"before" | "after">("after");
-  const [kind, setKind] = createSignal<RecordingQueryKind>("document");
+  const ownerDocument = (): Document => props.styleTarget ?? document
+  createEffect(() => ensurePanelStyles(ownerDocument()))
+  const theme = useResolvedTheme(() => props.theme ?? 'system', ownerDocument)
+  const recording = createMemo(() => props.recording)
+  const client = createMemo(() => createProseMirrorRecordingClient(recording()))
+  const [selectedPoint, setSelectedPoint] = createSignal('current')
+  const [phase, setPhase] = createSignal<'before' | 'after'>('after')
+  const [kind, setKind] = createSignal<RecordingQueryKind>('document')
   createEffect(() => {
-    client();
-    setSelectedPoint("current");
-    setPhase("after");
-    setKind("document");
-  });
-  const editor = createMemo(() => client().listEditors()[0]);
+    client()
+    setSelectedPoint('current')
+    setPhase('after')
+    setKind('document')
+  })
+  const editor = createMemo(() => client().listEditors()[0])
   const point = createMemo<InspectionResult<InspectionReadPoint> | undefined>(() => {
-    const target = editor()?.target;
-    if (!target) return undefined;
+    const target = editor()?.target
+    if (!target) return undefined
     return client().pin({
       target,
       at:
-        selectedPoint() === "current"
-          ? { kind: "current" }
-          : { kind: "transaction", id: Number(selectedPoint()), phase: phase() },
-    });
-  });
+        selectedPoint() === 'current'
+          ? { kind: 'current' }
+          : { kind: 'transaction', id: Number(selectedPoint()), phase: phase() }
+    })
+  })
   const query = createMemo<InspectionQuery | undefined>(() => {
-    const selected = kind();
-    if (selected === "transaction")
-      return selectedPoint() === "current"
+    const selected = kind()
+    if (selected === 'transaction')
+      return selectedPoint() === 'current'
         ? undefined
-        : { kind: selected, id: Number(selectedPoint()) };
-    return { kind: selected };
-  });
+        : { kind: selected, id: Number(selectedPoint()) }
+    return { kind: selected }
+  })
   const result = createMemo(() => {
-    const pinned = point();
-    const selected = query();
-    if (!pinned || !selected) return undefined;
-    return pinned.kind === "available"
+    const pinned = point()
+    const selected = query()
+    if (!pinned || !selected) return undefined
+    return pinned.kind === 'available'
       ? client().read({ point: pinned.value, query: selected })
-      : pinned;
-  });
+      : pinned
+  })
   const label = (): string =>
-    queries.find((entry) => entry.kind === kind())?.title ?? "Recorded evidence";
+    queries.find((entry) => entry.kind === kind())?.title ?? 'Recorded evidence'
   const context = (): string => {
     const value = serializeInspectionValue(
       {
@@ -93,14 +93,14 @@ export function RecordingInspector(props: RecordingInspectorProps): JSX.Element 
         origin: props.recording.origin,
         point: point()?.point ?? null,
         query: query() ?? null,
-        coverage: result()?.coverage ?? null,
+        coverage: result()?.coverage ?? null
       },
-      resolveInspectionLimits({ maxBytes: 16_000, maxNodes: 2_000, maxStringLength: 2_000 }),
-    );
+      resolveInspectionLimits({ maxBytes: 16_000, maxNodes: 2_000, maxStringLength: 2_000 })
+    )
     return JSON.stringify(
-      value.kind === "available" ? value.value : { kind: value.kind, reason: value.reason },
-    );
-  };
+      value.kind === 'available' ? value.value : { kind: value.kind, reason: value.reason }
+    )
+  }
 
   return (
     <section
@@ -122,7 +122,7 @@ export function RecordingInspector(props: RecordingInspectorProps): JSX.Element 
         </p>
         <div class={panelStyles.pmPaneHeader}>
           <label>
-            Read point{" "}
+            Read point{' '}
             <select
               aria-label="Recording read point"
               class={panelStyles.pmInstanceSelect}
@@ -134,32 +134,32 @@ export function RecordingInspector(props: RecordingInspectorProps): JSX.Element 
                 {(dispatch) => (
                   <option value={dispatch.id}>
                     Dispatch #{dispatch.id}
-                    {dispatch.kind === "unavailable" ? ` (${dispatch.result.kind})` : ""}
+                    {dispatch.kind === 'unavailable' ? ` (${dispatch.result.kind})` : ''}
                   </option>
                 )}
               </For>
             </select>
           </label>
-          <Show when={selectedPoint() !== "current"}>
+          <Show when={selectedPoint() !== 'current'}>
             <ViewSwitch
               label="Recorded dispatch phase"
               onChange={setPhase}
               options={[
-                { value: "before", label: "Before dispatch" },
-                { value: "after", label: "After dispatch" },
+                { value: 'before', label: 'Before dispatch' },
+                { value: 'after', label: 'After dispatch' }
               ]}
               value={phase()}
             />
           </Show>
           <label>
-            Evidence{" "}
+            Evidence{' '}
             <select
               aria-label="Recording evidence query"
               class={panelStyles.pmInstanceSelect}
               value={kind()}
               onChange={(event) => {
-                const selected = queries.find(({ kind }) => kind === event.currentTarget.value);
-                if (selected) setKind(selected.kind);
+                const selected = queries.find(({ kind }) => kind === event.currentTarget.value)
+                if (selected) setKind(selected.kind)
               }}
             >
               <For each={queries}>
@@ -185,9 +185,9 @@ export function RecordingInspector(props: RecordingInspectorProps): JSX.Element 
           <details class={panelStyles.pmDisclosure} aria-label="Recording origin and omissions">
             <summary>Recording origin and omissions</summary>
             <p class={panelStyles.pmPerformanceNote}>
-              Origin editor {props.recording.origin.target.editorId}, session{" "}
-              {props.recording.origin.target.sessionId}, generation{" "}
-              {props.recording.origin.target.generation}. Captured{" "}
+              Origin editor {props.recording.origin.target.editorId}, session{' '}
+              {props.recording.origin.target.sessionId}, generation{' '}
+              {props.recording.origin.target.generation}. Captured{' '}
               {new Date(props.recording.createdAt).toISOString()}.
             </p>
             <ul>
@@ -203,5 +203,5 @@ export function RecordingInspector(props: RecordingInspectorProps): JSX.Element 
         </div>
       </div>
     </section>
-  );
+  )
 }

@@ -1,40 +1,40 @@
-import type { EditorState, Transaction } from "prosemirror-state";
-import type { EditorView } from "prosemirror-view";
-import { getDiagnosticsRecorder } from "../diagnostics";
+import type { EditorState, Transaction } from 'prosemirror-state'
+import type { EditorView } from 'prosemirror-view'
 
-import { prosemirrorDevtoolsStore } from "../store/create-devtools-store";
-import { monotonicNow } from "../store/transaction-measurement";
+import { getDiagnosticsRecorder } from '../diagnostics'
+import { prosemirrorDevtoolsStore } from '../store/create-devtools-store'
+import { monotonicNow } from '../store/transaction-measurement'
 import type {
   AttachProseMirrorDevtoolsOptions,
   DevtoolsStore,
-  TransactionMeasurement,
-} from "../types";
-import { createCustomDispatchObserver } from "./observe-custom-dispatch";
-import { claimDispatchCapture } from "./capture-owner";
+  TransactionMeasurement
+} from '../types'
+import { claimDispatchCapture } from './capture-owner'
+import { createCustomDispatchObserver } from './observe-custom-dispatch'
 
 /**
  * Receives the exact transactions returned by the root `applyTransaction` call. `undefined`
  * represents an unknown outcome; an empty array represents a transaction that was filtered out.
  */
-type CaptureAppliedTransactions = (transactions: readonly Transaction[] | undefined) => void;
+type CaptureAppliedTransactions = (transactions: readonly Transaction[] | undefined) => void
 
 type RecordSynchronousDispatchOptions = {
   /** Store that owns the transaction measurement and resulting record. */
-  store: DevtoolsStore;
+  store: DevtoolsStore
   /** Attachment identity and optional performance settings. */
-  options: AttachProseMirrorDevtoolsOptions;
+  options: AttachProseMirrorDevtoolsOptions
   /** Root transaction handed to the dispatcher. */
-  transaction: Transaction;
+  transaction: Transaction
   /** Editor state captured immediately before dispatch begins. */
-  beforeState: EditorState;
+  beforeState: EditorState
   /** Reads the editor state again after dispatch succeeds or throws. */
-  getState: () => EditorState;
+  getState: () => EditorState
   /** Performs the dispatch and records any phases visible to its implementation. */
   run: (
     measurement: TransactionMeasurement,
-    captureAppliedTransactions: CaptureAppliedTransactions,
-  ) => void;
-};
+    captureAppliedTransactions: CaptureAppliedTransactions
+  ) => void
+}
 
 /**
  * Runs one synchronous dispatch inside the common transaction-recording lifecycle.
@@ -50,7 +50,7 @@ export function recordSynchronousDispatch({
   transaction,
   beforeState,
   getState,
-  run,
+  run
 }: RecordSynchronousDispatchOptions): void {
   const measurement = store.beginTransaction(
     options.id,
@@ -58,50 +58,45 @@ export function recordSynchronousDispatch({
     beforeState,
     options.performanceMarks ?? true,
     options.performanceExtension,
-    options.sessionId,
-  );
-  const diagnostics = getDiagnosticsRecorder(options.diagnostics);
-  const target = store.getInstance(options.id)?.inspection?.target;
-  diagnostics?.recordDispatch(
-    options.id,
-    measurement.id,
-    measurement.sessionId,
-    target?.generation,
-  );
+    options.sessionId
+  )
+  const diagnostics = getDiagnosticsRecorder(options.diagnostics)
+  const target = store.getInstance(options.id)?.inspection?.target
+  diagnostics?.recordDispatch(options.id, measurement.id, measurement.sessionId, target?.generation)
   // Keep `undefined` distinct from `[]`: only the latter proves that ProseMirror filtered the
   // transaction. Custom dispatchers may not expose enough information to know either way.
-  let appliedTransactions: readonly Transaction[] | undefined;
-  let error: unknown;
+  let appliedTransactions: readonly Transaction[] | undefined
+  let error: unknown
   // A separate flag is required because JavaScript permits `throw undefined`.
-  let didThrow = false;
+  let didThrow = false
 
   try {
     run(measurement, (transactions) => {
-      appliedTransactions = transactions;
-    });
+      appliedTransactions = transactions
+    })
   } catch (caught) {
-    error = caught;
-    didThrow = true;
+    error = caught
+    didThrow = true
     // Instrumentation observes failures but must preserve the dispatcher's control flow.
-    throw caught;
+    throw caught
   } finally {
-    let stateAfter = beforeState;
-    let captureError: unknown;
+    let stateAfter = beforeState
+    let captureError: unknown
     try {
-      stateAfter = getState();
+      stateAfter = getState()
     } catch (caught) {
-      captureError = caught;
+      captureError = caught
     }
     try {
-      diagnostics?.observeDocument(stateAfter.doc);
+      diagnostics?.observeDocument(stateAfter.doc)
       store.finishTransaction(measurement, {
         stateAfter,
         ...(appliedTransactions === undefined ? {} : { appliedTransactions }),
         ...(didThrow ? { error } : {}),
-        ...(captureError === undefined ? {} : { captureError }),
-      });
+        ...(captureError === undefined ? {} : { captureError })
+      })
     } catch (caught) {
-      console.error("[prosemirror-inspector] Dispatch capture failed", caught);
+      console.error('[prosemirror-inspector] Dispatch capture failed', caught)
     }
   }
 }
@@ -109,12 +104,12 @@ export function recordSynchronousDispatch({
 /** Records a transaction while allowing the caller's dispatcher to retain control of execution. */
 export type ProseMirrorDispatchRecorder = Readonly<{
   /** Runs `dispatch` synchronously and records all state/view work that can be observed. */
-  record: (transaction: Transaction, dispatch: () => void) => void;
-  dispose(): void;
-}>;
+  record: (transaction: Transaction, dispatch: () => void) => void
+  dispose(): void
+}>
 
 export interface ProseMirrorDispatchRecorderOptions extends AttachProseMirrorDevtoolsOptions {
-  getState?: () => EditorState;
+  getState?: () => EditorState
 }
 
 /**
@@ -123,40 +118,40 @@ export interface ProseMirrorDispatchRecorderOptions extends AttachProseMirrorDev
  * synchronous `record` call; deferred work remains unattributed.
  */
 export function createProseMirrorDispatchRecorder(
-  options: ProseMirrorDispatchRecorderOptions,
+  options: ProseMirrorDispatchRecorderOptions
 ): ProseMirrorDispatchRecorder {
-  const release = claimDispatchCapture(options.view, "middleware");
-  const recorder = createCustomDispatchRecorder(options);
+  const release = claimDispatchCapture(options.view, 'middleware')
+  const recorder = createCustomDispatchRecorder(options)
   return {
     record: recorder.record,
     dispose() {
-      recorder.dispose();
-      release();
-    },
-  };
+      recorder.dispose()
+      release()
+    }
+  }
 }
 
 export function createCustomDispatchRecorder(
-  options: ProseMirrorDispatchRecorderOptions,
+  options: ProseMirrorDispatchRecorderOptions
 ): ProseMirrorDispatchRecorder {
-  const store = options.store ?? prosemirrorDevtoolsStore;
-  const view = options.view;
-  const getState = options.getState ?? (() => view.state);
-  const observer = createCustomDispatchObserver(view, options.getState);
-  let active = true;
+  const store = options.store ?? prosemirrorDevtoolsStore
+  const view = options.view
+  const getState = options.getState ?? (() => view.state)
+  const observer = createCustomDispatchObserver(view, options.getState)
+  let active = true
 
   return {
     dispose() {
-      active = false;
+      active = false
     },
     record(transaction, dispatch) {
       if (!active) {
-        dispatch();
-        return;
+        dispatch()
+        return
       }
       // Use one state identity throughout the measurement. This is also the state against which the
       // observer recognizes the root applyTransaction call.
-      const beforeState = getState();
+      const beforeState = getState()
       recordSynchronousDispatch({
         store,
         options,
@@ -164,28 +159,28 @@ export function createCustomDispatchRecorder(
         beforeState,
         getState,
         run(measurement, captureAppliedTransactions) {
-          const session = observer.begin(transaction, beforeState);
-          const startedAt = monotonicNow();
+          const session = observer.begin(transaction, beforeState)
+          const startedAt = monotonicNow()
           try {
-            dispatch();
+            dispatch()
           } finally {
-            const duration = monotonicNow() - startedAt;
+            const duration = monotonicNow() - startedAt
             // Finish first so temporary method shadows are restored even if recording a phase were
             // ever to fail. `finish` is also safe when the dispatcher itself threw.
-            const observation = session.finish();
-            store.recordPhase(measurement, "customDispatch", duration, startedAt);
+            const observation = session.finish()
+            store.recordPhase(measurement, 'customDispatch', duration, startedAt)
             for (const timing of observation.applyTimings) {
-              store.recordPhase(measurement, "apply", timing.duration, timing.startedAt);
+              store.recordPhase(measurement, 'apply', timing.duration, timing.startedAt)
             }
             for (const timing of observation.viewUpdateTimings) {
-              store.recordPhase(measurement, "viewUpdate", timing.duration, timing.startedAt);
+              store.recordPhase(measurement, 'viewUpdate', timing.duration, timing.startedAt)
             }
-            captureAppliedTransactions(observation.appliedTransactions);
+            captureAppliedTransactions(observation.appliedTransactions)
           }
-        },
-      });
-    },
-  };
+        }
+      })
+    }
+  }
 }
 
 /**
@@ -196,14 +191,14 @@ export function recordDefaultDispatch({
   options,
   store,
   view,
-  transaction,
+  transaction
 }: {
-  options: AttachProseMirrorDevtoolsOptions;
-  store: DevtoolsStore;
-  view: EditorView;
-  transaction: Transaction;
+  options: AttachProseMirrorDevtoolsOptions
+  store: DevtoolsStore
+  view: EditorView
+  transaction: Transaction
 }): void {
-  const beforeState = view.state;
+  const beforeState = view.state
   recordSynchronousDispatch({
     store,
     options,
@@ -211,29 +206,29 @@ export function recordDefaultDispatch({
     beforeState,
     getState: () => view.state,
     run(measurement, captureAppliedTransactions) {
-      const applyStartedAt = monotonicNow();
-      let applied: ReturnType<EditorState["applyTransaction"]>;
+      const applyStartedAt = monotonicNow()
+      let applied: ReturnType<EditorState['applyTransaction']>
       try {
-        applied = beforeState.applyTransaction(transaction);
+        applied = beforeState.applyTransaction(transaction)
       } finally {
         // A plugin may throw from filterTransaction or appendTransaction; that work still belongs to
         // the apply phase even though no result is available.
-        store.recordPhase(measurement, "apply", monotonicNow() - applyStartedAt, applyStartedAt);
+        store.recordPhase(measurement, 'apply', monotonicNow() - applyStartedAt, applyStartedAt)
       }
-      captureAppliedTransactions(applied.transactions);
+      captureAppliedTransactions(applied.transactions)
 
-      const updateStartedAt = monotonicNow();
+      const updateStartedAt = monotonicNow()
       try {
-        view.updateState(applied.state);
+        view.updateState(applied.state)
       } finally {
         // View/plugin update failures are timed and then rethrown through the common boundary.
         store.recordPhase(
           measurement,
-          "viewUpdate",
+          'viewUpdate',
           monotonicNow() - updateStartedAt,
-          updateStartedAt,
-        );
+          updateStartedAt
+        )
       }
-    },
-  });
+    }
+  })
 }

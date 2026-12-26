@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   --background: #f6f6f6;
@@ -69,7 +69,7 @@ input:focus-visible,
   color: var(--extension-text);
 }
 
-.playground-extension[data-theme="dark"] {
+.playground-extension[data-theme='dark'] {
   --extension-background: #121212;
   --extension-surface: #181818;
   --extension-surface-subtle: #212121;
@@ -81,7 +81,7 @@ input:focus-visible,
   --extension-success: #5bd1a5;
 }
 
-.playground-extension[data-density="comfortable"] {
+.playground-extension[data-density='comfortable'] {
   --extension-row-padding: 8px 10px;
 }
 
@@ -126,11 +126,11 @@ input:focus-visible,
   background: var(--extension-muted);
 }
 
-.playground-extension__status[data-connected="true"] {
+.playground-extension__status[data-connected='true'] {
   color: var(--extension-success);
 }
 
-.playground-extension__status[data-connected="true"] > span {
+.playground-extension__status[data-connected='true'] > span {
   background: var(--extension-success);
 }
 
@@ -182,11 +182,11 @@ input:focus-visible,
   background: var(--extension-accent-soft);
 }
 
-.playground-extension__actions button[data-tone="danger"] {
+.playground-extension__actions button[data-tone='danger'] {
   color: #c44355;
 }
 
-.playground-extension[data-theme="dark"] .playground-extension__actions button[data-tone="danger"] {
+.playground-extension[data-theme='dark'] .playground-extension__actions button[data-tone='danger'] {
   color: #ff8393;
 }
 
@@ -278,7 +278,7 @@ input:focus-visible,
 .playground-extension__row-value > strong {
   flex: 0 0 auto;
   color: var(--extension-accent);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-size: 10px;
 }
 
@@ -289,7 +289,7 @@ input:focus-visible,
 
 .playground-extension__row > code {
   color: var(--extension-muted);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-size: 8.5px;
   white-space: nowrap;
 }
@@ -314,7 +314,7 @@ input:focus-visible,
   overflow: hidden;
   margin: 0;
   color: var(--extension-text);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-size: 9px;
   font-weight: 650;
   text-overflow: ellipsis;
@@ -396,7 +396,7 @@ input:focus-visible,
   border-radius: 3px;
   background: var(--surface);
   color: var(--text);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-size: 9px;
   line-height: 1;
 }
@@ -432,7 +432,7 @@ input:focus-visible,
 .plugin-list code {
   overflow: hidden;
   color: #505050;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-size: 10px;
   text-overflow: ellipsis;
 }
@@ -516,7 +516,7 @@ input:focus-visible,
   color: var(--text);
 }
 
-.editor-toolbar__button[aria-pressed="true"] {
+.editor-toolbar__button[aria-pressed='true'] {
   border-color: #d4d4d4;
   background: var(--active);
   color: var(--text);
@@ -611,7 +611,7 @@ input:focus-visible,
   border-top: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--muted);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   font-size: 8px;
   letter-spacing: 0.02em;
   text-transform: uppercase;

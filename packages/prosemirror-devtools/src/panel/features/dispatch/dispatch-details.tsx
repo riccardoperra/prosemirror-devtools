@@ -1,23 +1,22 @@
-import { createMemo, createSignal, For, Show, type JSX } from "solid-js";
+import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 
 import type {
   AppliedTransactionRecord,
   DevtoolsMarker,
-  TransactionRecord,
-} from "../../../core/types";
-
-import { panelStyles } from "../../styles";
-import { formatMs } from "../../formatters";
-import { JsonTree } from "../../json-tree";
-import { Badge } from "../../ui/badge";
-import { EmptyState } from "../../ui/empty-state";
+  TransactionRecord
+} from '../../../core/types'
+import { formatMs } from '../../formatters'
+import { JsonTree } from '../../json-tree'
+import { panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { EmptyState } from '../../ui/empty-state'
 
 interface AppliedTransactionProps {
-  transaction: AppliedTransactionRecord;
+  transaction: AppliedTransactionRecord
 }
 
 function AppliedTransaction(props: AppliedTransactionProps): JSX.Element {
-  const [open, setOpen] = createSignal(props.transaction.index === 0);
+  const [open, setOpen] = createSignal(props.transaction.index === 0)
 
   return (
     <details
@@ -27,7 +26,7 @@ function AppliedTransaction(props: AppliedTransactionProps): JSX.Element {
     >
       <summary>
         <span class={panelStyles.pmTransactionKind}>
-          {props.transaction.appended ? "Appended" : "Root"}
+          {props.transaction.appended ? 'Appended' : 'Root'}
         </span>
         <strong>Transaction {props.transaction.index + 1}</strong>
         <span class={panelStyles.pmSpacer} />
@@ -41,7 +40,7 @@ function AppliedTransaction(props: AppliedTransactionProps): JSX.Element {
           <Badge>marks</Badge>
         </Show>
         <span class={panelStyles.pmRowDetail}>
-          {props.transaction.steps.length} {props.transaction.steps.length === 1 ? "step" : "steps"}
+          {props.transaction.steps.length} {props.transaction.steps.length === 1 ? 'step' : 'steps'}
         </span>
       </summary>
       <Show when={open()}>
@@ -63,11 +62,11 @@ function AppliedTransaction(props: AppliedTransactionProps): JSX.Element {
         </div>
       </Show>
     </details>
-  );
+  )
 }
 
 export interface AppliedTransactionsProps {
-  record: TransactionRecord;
+  record: TransactionRecord
 }
 
 export function AppliedTransactions(props: AppliedTransactionsProps): JSX.Element {
@@ -77,8 +76,8 @@ export function AppliedTransactions(props: AppliedTransactionsProps): JSX.Elemen
       fallback={
         <EmptyState>
           {props.record.filtered
-            ? "The root transaction was filtered before it could be applied."
-            : "No applied transaction payload was observed for this dispatch."}
+            ? 'The root transaction was filtered before it could be applied.'
+            : 'No applied transaction payload was observed for this dispatch.'}
         </EmptyState>
       }
     >
@@ -88,15 +87,15 @@ export function AppliedTransactions(props: AppliedTransactionsProps): JSX.Elemen
         </For>
       </div>
     </Show>
-  );
+  )
 }
 
 export interface DispatchDocumentsProps {
-  record: TransactionRecord;
+  record: TransactionRecord
 }
 
 export function DispatchDocuments(props: DispatchDocumentsProps): JSX.Element {
-  const [open, setOpen] = createSignal(false);
+  const [open, setOpen] = createSignal(false)
 
   return (
     <>
@@ -108,7 +107,7 @@ export function DispatchDocuments(props: DispatchDocumentsProps): JSX.Element {
           defaultExpandedDepth={4}
           value={{
             before: props.record.selectionBefore,
-            after: props.record.selectionAfter,
+            after: props.record.selectionAfter
           }}
         />
       </section>
@@ -139,17 +138,17 @@ export function DispatchDocuments(props: DispatchDocumentsProps): JSX.Element {
         </Show>
       </details>
     </>
-  );
+  )
 }
 
 export interface DispatchMarkersProps {
-  markers: readonly DevtoolsMarker[];
+  markers: readonly DevtoolsMarker[]
 }
 
 export function DispatchMarkers(props: DispatchMarkersProps): JSX.Element {
   const orderedMarkers = createMemo(() =>
-    [...props.markers].sort((left, right) => left.startOffset - right.startOffset),
-  );
+    [...props.markers].sort((left, right) => left.startOffset - right.startOffset)
+  )
 
   return (
     <Show when={orderedMarkers().length > 0}>
@@ -166,11 +165,11 @@ export function DispatchMarkers(props: DispatchMarkersProps): JSX.Element {
                 <span class={panelStyles.pmRowMain}>
                   <span class={panelStyles.pmRowTitle}>{marker.label}</span>
                   <span class={panelStyles.pmRowDetail}>
-                    {marker.category ?? "custom"} · at {formatMs(marker.startOffset)}
+                    {marker.category ?? 'custom'} · at {formatMs(marker.startOffset)}
                   </span>
                 </span>
                 <span class={panelStyles.pmMono}>
-                  {marker.duration == null ? "point" : formatMs(marker.duration)}
+                  {marker.duration == null ? 'point' : formatMs(marker.duration)}
                 </span>
               </div>
               <Show when={marker.data !== undefined}>
@@ -181,5 +180,5 @@ export function DispatchMarkers(props: DispatchMarkersProps): JSX.Element {
         </For>
       </section>
     </Show>
-  );
+  )
 }

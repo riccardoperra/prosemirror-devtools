@@ -1,23 +1,22 @@
-import { readInstanceState } from "../../store/instance-state";
-import { createMemo, For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../../styles";
-
-import { inspectPlugins } from "../../../core/serialize";
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { JsonTree } from "../../json-tree";
-import { Badge } from "../../ui/badge";
-import { ResizableSplit } from "../../ui/resizable-split";
-import { usePluginSelection } from "./use-plugin-selection";
-import { EmptyState } from "../../ui/empty-state";
+import { inspectPlugins } from '../../../core/serialize'
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { JsonTree } from '../../json-tree'
+import { readInstanceState } from '../../store/instance-state'
+import { cx, panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { EmptyState } from '../../ui/empty-state'
+import { ResizableSplit } from '../../ui/resizable-split'
+import { usePluginSelection } from './use-plugin-selection'
 
 export interface PluginsViewProps {
-  instance: RegisteredProseMirrorInstance;
+  instance: RegisteredProseMirrorInstance
 }
 
 export function PluginsView(props: PluginsViewProps): JSX.Element {
-  const plugins = createMemo(() => inspectPlugins(readInstanceState(props.instance)));
-  const { query, setQuery, filtered, selected, select } = usePluginSelection(plugins);
+  const plugins = createMemo(() => inspectPlugins(readInstanceState(props.instance)))
+  const { query, setQuery, filtered, selected, select } = usePluginSelection(plugins)
 
   return (
     <ResizableSplit label="Plugin list width">
@@ -47,8 +46,8 @@ export function PluginsView(props: PluginsViewProps): JSX.Element {
                       {plugin.props.length} props · index {plugin.index}
                     </span>
                   </span>
-                  <Badge tone={plugin.hasState ? "green" : undefined}>
-                    {plugin.hasState ? "state" : "stateless"}
+                  <Badge tone={plugin.hasState ? 'green' : undefined}>
+                    {plugin.hasState ? 'state' : 'stateless'}
                   </Badge>
                 </button>
               </li>
@@ -63,7 +62,7 @@ export function PluginsView(props: PluginsViewProps): JSX.Element {
               <div class={panelStyles.pmDetailHeading}>
                 <span class={panelStyles.pmSectionTitle}>{plugin().key}</span>
                 <span class={panelStyles.pmSpacer} />
-                <Badge>{plugin().props.join(", ") || "no props"}</Badge>
+                <Badge>{plugin().props.join(', ') || 'no props'}</Badge>
               </div>
               <JsonTree value={plugin().state} />
             </>
@@ -71,5 +70,5 @@ export function PluginsView(props: PluginsViewProps): JSX.Element {
         </Show>
       </div>
     </ResizableSplit>
-  );
+  )
 }

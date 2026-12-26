@@ -1,17 +1,16 @@
-import { createMemo, For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../../../styles";
-
-import type { PluginTimingSummary } from "../../../../core/types";
-import { formatMs } from "../../../formatters";
-import { hookLabel } from "../plugin-timing-formatters";
+import type { PluginTimingSummary } from '../../../../core/types'
+import { formatMs } from '../../../formatters'
+import { cx, panelStyles } from '../../../styles'
+import { hookLabel } from '../plugin-timing-formatters'
 
 export interface PluginPerformanceTableProps {
-  summaries: readonly PluginTimingSummary[];
+  summaries: readonly PluginTimingSummary[]
 }
 
 export function PluginPerformanceTable(props: PluginPerformanceTableProps): JSX.Element {
-  const maximum = createMemo(() => Math.max(...props.summaries.map((item) => item.total), 0.001));
+  const maximum = createMemo(() => Math.max(...props.summaries.map((item) => item.total), 0.001))
 
   return (
     <details class={cx(panelStyles.pmChartWrap, panelStyles.pmCumulativeHooks)}>
@@ -64,5 +63,5 @@ export function PluginPerformanceTable(props: PluginPerformanceTableProps): JSX.
         </tbody>
       </table>
     </details>
-  );
+  )
 }

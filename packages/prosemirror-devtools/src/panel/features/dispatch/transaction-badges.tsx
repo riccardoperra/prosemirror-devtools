@@ -1,10 +1,10 @@
-import { Show, type JSX } from "solid-js";
+import { Show, type JSX } from 'solid-js'
 
-import type { TransactionRecord } from "../../../core/types";
-import { Badge } from "../../ui/badge";
+import type { TransactionRecord } from '../../../core/types'
+import { Badge } from '../../ui/badge'
 
 export interface TransactionBadgesProps {
-  record: TransactionRecord;
+  record: TransactionRecord
 }
 
 export function TransactionBadges(props: TransactionBadgesProps): JSX.Element {
@@ -26,12 +26,12 @@ export function TransactionBadges(props: TransactionBadgesProps): JSX.Element {
       <Show when={props.record.filtered}>
         <Badge tone="red">filtered</Badge>
       </Show>
-      <Show when={props.record.applicationStatus === "unknown"}>
+      <Show when={props.record.applicationStatus === 'unknown'}>
         <Badge tone="yellow">custom</Badge>
       </Show>
       <Show when={props.record.error}>
         <Badge tone="red">error</Badge>
       </Show>
     </>
-  );
+  )
 }

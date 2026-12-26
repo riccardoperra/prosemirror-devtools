@@ -1,39 +1,36 @@
-import { createContext, useContext, For, Show, type Accessor, type JSX } from "solid-js";
+import { createContext, useContext, For, Show, type Accessor, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../../styles";
-
-import { restoreDocument } from "../../../core/snapshots";
-import type { RegisteredProseMirrorInstance, TransactionRecord } from "../../../core/types";
-import { formatDateTime, formatMs, formatTime } from "../../formatters";
-import { Badge } from "../../ui/badge";
-import { CompactMetrics } from "../../ui/compact-metrics";
-import { AppliedTransactions, DispatchDocuments, DispatchMarkers } from "./dispatch-details";
-import { TransactionBadges } from "./transaction-badges";
-import { useOptionalPanelInspection } from "../../panel-provider";
+import { restoreDocument } from '../../../core/snapshots'
+import type { RegisteredProseMirrorInstance, TransactionRecord } from '../../../core/types'
+import { formatDateTime, formatMs, formatTime } from '../../formatters'
+import { useOptionalPanelInspection } from '../../panel-provider'
+import { cx, panelStyles } from '../../styles'
+import { Badge } from '../../ui/badge'
+import { CompactMetrics } from '../../ui/compact-metrics'
+import { AppliedTransactions, DispatchDocuments, DispatchMarkers } from './dispatch-details'
+import { TransactionBadges } from './transaction-badges'
 
 interface DispatchInspectorContextValue {
-  record: Accessor<TransactionRecord>;
-  markers: Accessor<TransactionRecord["markers"]>;
-  restore: () => void;
+  record: Accessor<TransactionRecord>
+  markers: Accessor<TransactionRecord['markers']>
+  restore: () => void
 }
 
-const DispatchInspectorContext = createContext<DispatchInspectorContextValue>();
+const DispatchInspectorContext = createContext<DispatchInspectorContextValue>()
 
 function useDispatchInspector(): DispatchInspectorContextValue {
-  const context = useContext(DispatchInspectorContext);
+  const context = useContext(DispatchInspectorContext)
   if (!context) {
-    throw new Error(
-      "Dispatch inspector components must be rendered inside DispatchInspector.Root.",
-    );
+    throw new Error('Dispatch inspector components must be rendered inside DispatchInspector.Root.')
   }
-  return context;
+  return context
 }
 
 interface DispatchInspectorRootProps {
-  instance: RegisteredProseMirrorInstance;
-  record: TransactionRecord;
-  className?: string | undefined;
-  children: JSX.Element;
+  instance: RegisteredProseMirrorInstance
+  record: TransactionRecord
+  className?: string | undefined
+  children: JSX.Element
 }
 
 function DispatchInspectorRoot(props: DispatchInspectorRootProps): JSX.Element {
@@ -41,8 +38,8 @@ function DispatchInspectorRoot(props: DispatchInspectorRootProps): JSX.Element {
     record: () => props.record,
     markers: () => props.record.markers,
     restore: () =>
-      restoreDocument(props.instance.view, props.record.docAfter, props.record.selectionAfter),
-  };
+      restoreDocument(props.instance.view, props.record.docAfter, props.record.selectionAfter)
+  }
 
   return (
     <DispatchInspectorContext.Provider value={value}>
@@ -53,18 +50,18 @@ function DispatchInspectorRoot(props: DispatchInspectorRootProps): JSX.Element {
         {props.children}
       </section>
     </DispatchInspectorContext.Provider>
-  );
+  )
 }
 
 function DispatchInspectorHeader(): JSX.Element {
-  const inspector = useDispatchInspector();
-  const inspection = useOptionalPanelInspection();
+  const inspector = useDispatchInspector()
+  const inspection = useOptionalPanelInspection()
   const plugins = () =>
     [
       ...new Map(
-        inspector.record().timings.map(({ pluginKey, pluginLabel }) => [pluginKey, pluginLabel]),
-      ).entries(),
-    ].slice(0, 20);
+        inspector.record().timings.map(({ pluginKey, pluginLabel }) => [pluginKey, pluginLabel])
+      ).entries()
+    ].slice(0, 20)
 
   return (
     <>
@@ -94,10 +91,10 @@ function DispatchInspectorHeader(): JSX.Element {
           <nav class={panelStyles.pmDispatchRelatedLinks} aria-label="Related dispatch evidence">
             <For
               each={[
-                { panel: "history", title: "Transactions" },
-                { panel: "performance", title: "Performance" },
-                { panel: "state", title: "Document after dispatch" },
-                { panel: "decorations", title: "Rendering evidence" },
+                { panel: 'history', title: 'Transactions' },
+                { panel: 'performance', title: 'Performance' },
+                { panel: 'state', title: 'Document after dispatch' },
+                { panel: 'decorations', title: 'Rendering evidence' }
               ]}
             >
               {({ panel, title }) => (
@@ -108,7 +105,7 @@ function DispatchInspectorHeader(): JSX.Element {
                     inspection?.selectTransaction({
                       instanceId: inspector.record().instanceId,
                       id: inspector.record().id,
-                      panel,
+                      panel
                     })
                   }
                 >
@@ -131,32 +128,32 @@ function DispatchInspectorHeader(): JSX.Element {
         </details>
       </Show>
     </>
-  );
+  )
 }
 
 function DispatchInspectorMetrics(): JSX.Element {
-  const inspector = useDispatchInspector();
+  const inspector = useDispatchInspector()
 
   return (
     <CompactMetrics
       label={`Dispatch ${inspector.record().id} timings`}
       metrics={[
-        { label: "Synchronous dispatch", value: formatMs(inspector.record().totalDuration) },
-        { label: "State apply", value: formatMs(inspector.record().applyDuration) },
-        { label: "View update", value: formatMs(inspector.record().viewUpdateDuration) },
-        { label: "Steps", value: String(inspector.record().stepCount) },
+        { label: 'Synchronous dispatch', value: formatMs(inspector.record().totalDuration) },
+        { label: 'State apply', value: formatMs(inspector.record().applyDuration) },
+        { label: 'View update', value: formatMs(inspector.record().viewUpdateDuration) },
+        { label: 'Steps', value: String(inspector.record().stepCount) },
         {
-          label: "Applied transactions",
-          value: String(inspector.record().appliedTransactionCount ?? "?"),
+          label: 'Applied transactions',
+          value: String(inspector.record().appliedTransactionCount ?? '?')
         },
-        { label: "Markers", value: String(inspector.markers().length) },
+        { label: 'Markers', value: String(inspector.markers().length) }
       ]}
     />
-  );
+  )
 }
 
 interface DetailsWorkspaceProps {
-  children: JSX.Element;
+  children: JSX.Element
 }
 
 function DetailsWorkspace(props: DetailsWorkspaceProps): JSX.Element {
@@ -164,11 +161,11 @@ function DetailsWorkspace(props: DetailsWorkspaceProps): JSX.Element {
     <div class={panelStyles.pmDispatchWorkspace} data-layout="details">
       {props.children}
     </div>
-  );
+  )
 }
 
 interface SplitWorkspaceProps {
-  children: JSX.Element;
+  children: JSX.Element
 }
 
 function SplitWorkspace(props: SplitWorkspaceProps): JSX.Element {
@@ -176,11 +173,11 @@ function SplitWorkspace(props: SplitWorkspaceProps): JSX.Element {
     <div class={panelStyles.pmDispatchWorkspace} data-layout="split">
       {props.children}
     </div>
-  );
+  )
 }
 
 interface PluginPaneProps {
-  children: JSX.Element;
+  children: JSX.Element
 }
 
 function PluginPane(props: PluginPaneProps): JSX.Element {
@@ -188,11 +185,11 @@ function PluginPane(props: PluginPaneProps): JSX.Element {
     <section aria-label="Dispatch cost" class={panelStyles.pmDispatchPluginPane}>
       {props.children}
     </section>
-  );
+  )
 }
 
 function TransactionDetails(): JSX.Element {
-  const inspector = useDispatchInspector();
+  const inspector = useDispatchInspector()
 
   return (
     <aside aria-label="Transaction details" class={panelStyles.pmDispatchDetailPane}>
@@ -211,7 +208,7 @@ function TransactionDetails(): JSX.Element {
       <AppliedTransactions record={inspector.record()} />
       <DispatchDocuments record={inspector.record()} />
     </aside>
-  );
+  )
 }
 
 export const DispatchInspector = {
@@ -221,5 +218,5 @@ export const DispatchInspector = {
   DetailsWorkspace,
   SplitWorkspace,
   PluginPane,
-  TransactionDetails,
-};
+  TransactionDetails
+}
