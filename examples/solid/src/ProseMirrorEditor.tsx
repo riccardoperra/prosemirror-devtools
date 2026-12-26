@@ -1,24 +1,24 @@
-import { createEffect, onCleanup, onMount } from "solid-js";
-import { mountDemoEditor, type DemoEditorController } from "@prosemirror-devtools/demo-kit";
+import { mountDemoEditor, type DemoEditorController } from '@prosemirror-devtools/demo-kit'
+import { createEffect, onCleanup, onMount } from 'solid-js'
 
 export function ProseMirrorEditor(props: { latencyEnabled: boolean }) {
-  let editorHost: HTMLDivElement | undefined;
-  let editor: DemoEditorController | undefined;
+  let editorHost: HTMLDivElement | undefined
+  let editor: DemoEditorController | undefined
 
   onMount(() => {
-    if (!editorHost) return;
+    if (!editorHost) return
     editor = mountDemoEditor(editorHost, {
       customDispatch: true,
-      instanceId: "solid-playground-editor",
-      label: "Solid playground document",
-      latencyEnabled: props.latencyEnabled,
-    });
-  });
+      instanceId: 'solid-playground-editor',
+      label: 'Solid playground document',
+      latencyEnabled: props.latencyEnabled
+    })
+  })
   createEffect(() => {
-    const enabled = props.latencyEnabled;
-    editor?.setLatencyEnabled(enabled);
-  });
-  onCleanup(() => editor?.destroy());
+    const enabled = props.latencyEnabled
+    editor?.setLatencyEnabled(enabled)
+  })
+  onCleanup(() => editor?.destroy())
 
-  return <div ref={(element) => (editorHost = element)} />;
+  return <div ref={(element) => (editorHost = element)} />
 }

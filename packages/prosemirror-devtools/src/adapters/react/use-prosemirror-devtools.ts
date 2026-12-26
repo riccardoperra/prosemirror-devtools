@@ -1,21 +1,21 @@
-import { useEffect, useState } from "react";
-import type { EditorView } from "prosemirror-view";
+import type { EditorView } from 'prosemirror-view'
+import { useEffect, useState } from 'react'
 
 import {
   createProseMirrorDevtoolsRegistrationManager,
-  type ProseMirrorDevtoolsRegistrationOptions,
-} from "../../core/registration-manager";
+  type ProseMirrorDevtoolsRegistrationOptions
+} from '../../core/registration-manager'
 
-export interface UseProseMirrorDevtoolsOptions extends ProseMirrorDevtoolsRegistrationOptions {}
+export type UseProseMirrorDevtoolsOptions = ProseMirrorDevtoolsRegistrationOptions
 
 export function useProseMirrorDevtools(
   view: EditorView | null | undefined,
-  options: UseProseMirrorDevtoolsOptions,
+  options: UseProseMirrorDevtoolsOptions
 ): void {
-  const [registration] = useState(createProseMirrorDevtoolsRegistrationManager);
+  const [registration] = useState(createProseMirrorDevtoolsRegistrationManager)
 
-  useEffect(() => () => registration.dispose(), [registration]);
+  useEffect(() => () => registration.dispose(), [registration])
   useEffect(() => {
-    registration.update(view, options);
-  });
+    registration.update(view, options)
+  })
 }

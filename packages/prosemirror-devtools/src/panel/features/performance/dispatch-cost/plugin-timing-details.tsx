@@ -1,78 +1,85 @@
-import { createMemo, For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../../styles";
+import type { PluginTimingGroup } from '../../../../performance/group-plugin-timings'
+import { countLabel, formatMs } from '../../../formatters'
+import { Badge } from '../../../ui/badge'
+import * as ui from '../../../ui/layout'
+import { hookFamily, hookLabel, hookTitle } from '../plugin-timing-formatters'
 
-import type { PluginTimingGroup } from "../../../../performance/group-plugin-timings";
-import { formatMs } from "../../../formatters";
-import { Badge } from "../../../ui/badge";
-import { hookFamily, hookLabel, hookTitle } from "../plugin-timing-formatters";
+import rowStyles from '../../../ui/rows.module.css'
+import costStyles from './cost.module.css'
 
 export interface PluginTimingDetailsProps {
-  groups: readonly PluginTimingGroup[];
-  dispatchDuration: number;
+  groups: readonly PluginTimingGroup[]
+  dispatchDuration: number
 }
 
 export function PluginTimingDetails(props: PluginTimingDetailsProps): JSX.Element {
-  const safeDispatchDuration = createMemo(() => Math.max(props.dispatchDuration, 0.001));
+  const safeDispatchDuration = createMemo(() => Math.max(props.dispatchDuration, 0.001))
 
   return (
-    <details class={panelStyles.pmPluginBreakdownDetails}>
+    <details class={costStyles.pmPluginBreakdownDetails}>
       <summary>
-        <span class={panelStyles.pmSectionTitle}>Exact hook breakdown</span>
-        <Badge>{props.groups.reduce((count, group) => count + group.callCount, 0)} calls</Badge>
+        <span {...ui.sectionTitle}>Exact hook breakdown</span>
+        <Badge>
+          {countLabel(
+            props.groups.reduce((count, group) => count + group.callCount, 0),
+            'call'
+          )}
+        </Badge>
       </summary>
-      <div aria-hidden="true" class={panelStyles.pmPluginTimingColumns}>
+      <div aria-hidden="true" class={costStyles.pmPluginTimingColumns}>
         <span>Plugin</span>
         <span>Hook time</span>
         <span>Full sync</span>
       </div>
       <div
         aria-label="Plugins ordered by synchronous cost"
-        class={panelStyles.pmPluginTimingList}
+        class={costStyles.pmPluginTimingList}
         role="list"
       >
         <For each={props.groups}>
           {(group, index) => (
             <div
-              class={panelStyles.pmPluginTimingGroup}
+              class={costStyles.pmPluginTimingGroup}
               data-plugin-key={group.pluginKey}
               role="listitem"
             >
-              <div class={panelStyles.pmPluginTimingIdentity} title={group.pluginKey}>
-                <span class={panelStyles.pmPluginTimingRank}>{index() + 1}</span>
-                <span class={panelStyles.pmRowMain}>
-                  <span class={panelStyles.pmRowTitle}>{group.pluginLabel}</span>
-                  <span class={panelStyles.pmRowDetail}>
-                    {group.hooks.length} {group.hooks.length === 1 ? "hook" : "hooks"} ·{" "}
-                    {group.callCount} {group.callCount === 1 ? "call" : "calls"}
+              <div class={costStyles.pmPluginTimingIdentity} title={group.pluginKey}>
+                <span class={costStyles.pmPluginTimingRank}>{index() + 1}</span>
+                <span class={costStyles.pmPluginIdentityCopy}>
+                  <span {...ui.rowTitle}>{group.pluginLabel}</span>
+                  <span {...ui.metadata}>
+                    {group.hooks.length} {group.hooks.length === 1 ? 'hook' : 'hooks'} ·{' '}
+                    {group.callCount} {group.callCount === 1 ? 'call' : 'calls'}
                   </span>
                 </span>
               </div>
-              <div class={panelStyles.pmPluginHookList}>
+              <div class={costStyles.pmPluginHookList}>
                 <For each={group.hooks}>
                   {(hook) => (
                     <span
-                      aria-label={`${hookLabel(hook.hook)}, ${formatMs(hook.duration)}, ${hook.callCount} ${hook.callCount === 1 ? "call" : "calls"}, maximum call ${formatMs(hook.maxDuration)}`}
-                      class={panelStyles.pmPluginHookChip}
+                      aria-label={`${hookLabel(hook.hook)}, ${formatMs(hook.duration)}, ${hook.callCount} ${hook.callCount === 1 ? 'call' : 'calls'}, maximum call ${formatMs(hook.maxDuration)}`}
+                      class={costStyles.pmPluginHookChip}
                       data-family={hookFamily(hook.hook)}
                       title={hookTitle(hook.hook, hook.callCount, hook.maxDuration)}
                     >
-                      <span class={panelStyles.pmPluginHookName}>{hookLabel(hook.hook)}</span>
-                      <span class={panelStyles.pmMono}>{formatMs(hook.duration)}</span>
+                      <span class={costStyles.pmPluginHookName}>{hookLabel(hook.hook)}</span>
+                      <span class={rowStyles.pmMono}>{formatMs(hook.duration)}</span>
                       <Show when={hook.callCount > 1}>
-                        <span class={panelStyles.pmPluginHookCount}>×{hook.callCount}</span>
+                        <span class={costStyles.pmPluginHookCount}>×{hook.callCount}</span>
                       </Show>
                     </span>
                   )}
                 </For>
               </div>
-              <div class={panelStyles.pmPluginFullTime}>
-                <span class={panelStyles.pmPluginFullValue}>{formatMs(group.duration)}</span>
-                <span class={panelStyles.pmPluginFullLabel}>full sync</span>
-                <span class={panelStyles.pmPluginFullMeter} aria-hidden="true">
+              <div class={costStyles.pmPluginFullTime}>
+                <span class={costStyles.pmPluginFullValue}>{formatMs(group.duration)}</span>
+                <span class={costStyles.pmPluginFullLabel}>full sync</span>
+                <span class={costStyles.pmPluginFullMeter} aria-hidden="true">
                   <span
                     style={{
-                      width: `${Math.min(100, (group.duration / safeDispatchDuration()) * 100)}%`,
+                      width: `${Math.min(100, (group.duration / safeDispatchDuration()) * 100)}%`
                     }}
                   />
                 </span>
@@ -82,5 +89,5 @@ export function PluginTimingDetails(props: PluginTimingDetailsProps): JSX.Elemen
         </For>
       </div>
     </details>
-  );
+  )
 }

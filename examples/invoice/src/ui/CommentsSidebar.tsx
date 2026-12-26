@@ -1,13 +1,14 @@
-import type { Editor } from "@tiptap/core";
-import { useEditorState } from "@tiptap/react";
-import { collectComments } from "../invoice/comments";
-import { revealRange } from "../invoice/commands";
+import type { Editor } from '@tiptap/core'
+import { useEditorState } from '@tiptap/react'
+
+import { revealRange } from '../invoice/commands'
+import { collectComments } from '../invoice/comments'
 
 export function CommentsSidebar({ editor }: { editor: Editor }) {
   const comments = useEditorState({
     editor,
-    selector: ({ editor: current }) => collectComments(current.state.doc),
-  });
+    selector: ({ editor: current }) => collectComments(current.state.doc)
+  })
   return (
     <aside className="sidebar sidebar-end comments" aria-label="Comments">
       <h2 className="sidebar-label">Comments</h2>
@@ -19,7 +20,7 @@ export function CommentsSidebar({ editor }: { editor: Editor }) {
             <li key={comment.id}>
               <button
                 type="button"
-                className={comment.resolved ? "comment-card is-resolved" : "comment-card"}
+                className={comment.resolved ? 'comment-card is-resolved' : 'comment-card'}
                 onClick={() => revealRange(editor, comment.from, comment.to)}
               >
                 <span className="comment-meta">
@@ -33,5 +34,5 @@ export function CommentsSidebar({ editor }: { editor: Editor }) {
         </ul>
       )}
     </aside>
-  );
+  )
 }

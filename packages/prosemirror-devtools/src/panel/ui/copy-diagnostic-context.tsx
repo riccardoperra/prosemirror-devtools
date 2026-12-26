@@ -1,49 +1,55 @@
-import { createSignal, Show, type JSX } from "solid-js";
+import { fieldStyleProps } from '@codeui/styles/field'
+import { createSignal, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../styles";
+import { cx } from '../styles'
+import { action } from './controls'
+
+import contextStyles from '../features/inspector/context.module.css'
+
+const diagnosticField = fieldStyleProps({ class: cx(contextStyles.pmDiagnosticContextText) })
 
 export function CopyDiagnosticContext(props: {
-  read: () => string;
-  ownerDocument: Document;
+  read: () => string
+  ownerDocument: Document
 }): JSX.Element {
-  const [text, setText] = createSignal<string>();
-  const [status, setStatus] = createSignal("");
-  let output: HTMLTextAreaElement | undefined;
+  const [text, setText] = createSignal<string>()
+  const [status, setStatus] = createSignal('')
+  let output: HTMLTextAreaElement | undefined
   const copy = async (): Promise<void> => {
     try {
-      const value = props.read();
-      setText(value);
-      const clipboard = props.ownerDocument.defaultView?.navigator.clipboard;
-      if (!clipboard) throw new Error("Clipboard unavailable");
-      await clipboard.writeText(value);
-      setStatus("Diagnostic context copied.");
+      const value = props.read()
+      setText(value)
+      const clipboard = props.ownerDocument.defaultView?.navigator.clipboard
+      if (!clipboard) throw new Error('Clipboard unavailable')
+      await clipboard.writeText(value)
+      setStatus('Diagnostic context copied.')
     } catch {
-      setStatus("Copy the diagnostic context from the text field.");
-      output?.focus();
-      output?.select();
+      setStatus('Copy the diagnostic context from the text field.')
+      output?.focus()
+      output?.select()
     }
-  };
+  }
 
   return (
     <>
-      <button type="button" class={panelStyles.pmButton} onClick={() => void copy()}>
+      <button type="button" {...action} onClick={() => void copy()}>
         Copy diagnostic context
       </button>
       <Show when={text()}>
-        <details class={panelStyles.pmDiagnosticContext} open>
+        <details class={contextStyles.pmDiagnosticContext} open>
           <summary>Diagnostic context</summary>
           <textarea
             aria-label="Diagnostic context JSON"
             readOnly
             value={text()}
             ref={(element) => {
-              output = element;
+              output = element
             }}
-            class={panelStyles.pmDiagnosticContextText}
+            {...diagnosticField}
           />
           <p role="status">{status()}</p>
         </details>
       </Show>
     </>
-  );
+  )
 }

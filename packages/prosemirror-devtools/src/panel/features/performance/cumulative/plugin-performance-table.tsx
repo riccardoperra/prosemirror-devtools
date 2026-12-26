@@ -1,26 +1,32 @@
-import { createMemo, For, Show, type JSX } from "solid-js";
+import { createMemo, For, Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../../../styles";
+import type { PluginTimingSummary } from '../../../../core/types'
+import { formatMs } from '../../../formatters'
+import { cx } from '../../../styles'
+import { dataTable } from '../../../ui/controls'
+import * as ui from '../../../ui/layout'
+import { hookLabel } from '../plugin-timing-formatters'
 
-import type { PluginTimingSummary } from "../../../../core/types";
-import { formatMs } from "../../../formatters";
-import { hookLabel } from "../plugin-timing-formatters";
+import rowStyles from '../../../ui/rows.module.css'
+import surfaceStyles from '../../../ui/surfaces.module.css'
+import costStyles from '../dispatch-cost/cost.module.css'
+import chartStyles from '../overview/chart.module.css'
 
 export interface PluginPerformanceTableProps {
-  summaries: readonly PluginTimingSummary[];
+  summaries: readonly PluginTimingSummary[]
 }
 
 export function PluginPerformanceTable(props: PluginPerformanceTableProps): JSX.Element {
-  const maximum = createMemo(() => Math.max(...props.summaries.map((item) => item.total), 0.001));
+  const maximum = createMemo(() => Math.max(...props.summaries.map((item) => item.total), 0.001))
 
   return (
-    <details class={cx(panelStyles.pmChartWrap, panelStyles.pmCumulativeHooks)}>
-      <summary class={panelStyles.pmChartHeader}>
-        <span class={panelStyles.pmSectionTitle}>Cumulative hook time</span>
-        <span class={panelStyles.pmSpacer} />
-        <span class={panelStyles.pmRowDetail}>{props.summaries.length} hooks · since clear</span>
+    <details class={cx(chartStyles.pmChartWrap, costStyles.pmCumulativeHooks)}>
+      <summary class={chartStyles.pmChartHeader}>
+        <span {...ui.sectionTitle}>Cumulative hook time</span>
+        <span class={surfaceStyles.pmSpacer} />
+        <span {...ui.metadata}>{props.summaries.length} hooks · since clear</span>
       </summary>
-      <table class={panelStyles.pmTable}>
+      <table {...dataTable}>
         <thead>
           <tr>
             <th>Plugin / hook</th>
@@ -35,7 +41,7 @@ export function PluginPerformanceTable(props: PluginPerformanceTableProps): JSX.
             when={props.summaries.length > 0}
             fallback={
               <tr>
-                <td class={panelStyles.pmMuted} colSpan={5}>
+                <td class={rowStyles.pmMuted} colSpan={5}>
                   Wrap plugins with instrumentProseMirrorPlugins to attribute their work.
                 </td>
               </tr>
@@ -45,18 +51,18 @@ export function PluginPerformanceTable(props: PluginPerformanceTableProps): JSX.
               {(item) => (
                 <tr>
                   <td>
-                    <span class={panelStyles.pmRowTitle}>{item.pluginLabel}</span>
-                    <div class={cx(panelStyles.pmRowDetail, panelStyles.pmMono)}>
+                    <span {...ui.rowTitle}>{item.pluginLabel}</span>
+                    <div class={cx(surfaceStyles.pmRowDetail, rowStyles.pmMono)}>
                       {hookLabel(item.hook)}
                     </div>
-                    <div class={panelStyles.pmMeter}>
+                    <div class={rowStyles.pmMeter}>
                       <span style={{ width: `${(item.total / maximum()) * 100}%` }} />
                     </div>
                   </td>
-                  <td class={panelStyles.pmMono}>{item.count}</td>
-                  <td class={panelStyles.pmMono}>{formatMs(item.average)}</td>
-                  <td class={panelStyles.pmMono}>{formatMs(item.max)}</td>
-                  <td class={panelStyles.pmMono}>{formatMs(item.total)}</td>
+                  <td class={rowStyles.pmMono}>{item.count}</td>
+                  <td class={rowStyles.pmMono}>{formatMs(item.average)}</td>
+                  <td class={rowStyles.pmMono}>{formatMs(item.max)}</td>
+                  <td class={rowStyles.pmMono}>{formatMs(item.total)}</td>
                 </tr>
               )}
             </For>
@@ -64,5 +70,5 @@ export function PluginPerformanceTable(props: PluginPerformanceTableProps): JSX.
         </tbody>
       </table>
     </details>
-  );
+  )
 }

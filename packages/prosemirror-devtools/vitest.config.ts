@@ -1,24 +1,25 @@
-import { defineConfig } from "vitest/config";
-import solid from "unplugin-solid/vite";
+import solid from 'unplugin-solid/vite'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [solid()],
   css: {
     modules: {
-      generateScopedName: "[local]",
-      localsConvention: "camelCaseOnly",
-    },
+      generateScopedName: '[local]',
+      localsConvention: 'camelCaseOnly'
+    }
   },
   test: {
     css: {
       include: [/\.module\.css$/],
       modules: {
-        classNameStrategy: "non-scoped",
-      },
+        classNameStrategy: 'non-scoped'
+      }
     },
-    environment: "jsdom",
+    environment: 'jsdom',
+    maxWorkers: 4,
     coverage: {
-      reporter: ["text", "json", "html"],
-    },
-  },
-});
+      reporter: ['text', 'json', 'html']
+    }
+  }
+})

@@ -1,0 +1,25 @@
+/* The panel mounts inside the inspector, so colors come from its public custom properties. */
+.invoice-panel {
+  --ip-text: var(--prosemirror-devtools-text);
+  --ip-muted: var(--prosemirror-devtools-text-muted);
+  --ip-faint: var(--prosemirror-devtools-text-faint);
+  --ip-accent: var(--prosemirror-devtools-accent);
+  --ip-accent-soft: var(--prosemirror-devtools-accent-soft);
+  --ip-success: var(--prosemirror-devtools-success);
+  --ip-success-soft: var(--prosemirror-devtools-success-soft);
+  --ip-warning: var(--prosemirror-devtools-warning);
+  --ip-danger: var(--prosemirror-devtools-danger);
+  --ip-danger-soft: var(--prosemirror-devtools-danger-soft);
+  --ip-info: var(--prosemirror-devtools-info);
+  --ip-info-soft: var(--prosemirror-devtools-info-soft);
+}
+
+.recording-dialog {
+  --dialog-shadow: 0 0 0 1px rgb(15 15 15 / 0.05), 0 12px 28px rgb(15 15 15 / 0.16);
+  --dialog-hairline: rgb(55 53 47 / 0.09);
+  --dialog-control: rgb(55 53 47 / 0.06);
+}
+
+.recording-dialog::backdrop {
+  --dialog-backdrop: rgb(15 15 15 / 0.32);
+}

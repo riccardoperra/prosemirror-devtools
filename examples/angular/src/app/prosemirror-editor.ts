@@ -2,30 +2,30 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
-  ElementRef,
+  type ElementRef,
   afterNextRender,
   effect,
   inject,
   input,
-  viewChild,
-} from "@angular/core";
-import { mountDemoEditor, type DemoEditorController } from "@prosemirror-devtools/demo-kit";
+  viewChild
+} from '@angular/core'
+import { mountDemoEditor, type DemoEditorController } from '@prosemirror-devtools/demo-kit'
 
 @Component({
-  selector: "app-prosemirror-editor",
+  selector: 'app-prosemirror-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<div #editorHost></div>`,
+  template: `<div #editorHost></div>`
 })
 export class ProseMirrorEditor {
-  readonly instanceId = input.required<string>();
-  readonly label = input.required<string>();
-  readonly latencyEnabled = input.required<boolean>();
+  readonly instanceId = input.required<string>()
+  readonly label = input.required<string>()
+  readonly latencyEnabled = input.required<boolean>()
 
-  private readonly editorHost = viewChild.required<ElementRef<HTMLElement>>("editorHost");
-  private editor?: DemoEditorController;
+  private readonly editorHost = viewChild.required<ElementRef<HTMLElement>>('editorHost')
+  private editor?: DemoEditorController
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
+    const destroyRef = inject(DestroyRef)
 
     afterNextRender({
       write: () => {
@@ -33,15 +33,15 @@ export class ProseMirrorEditor {
           customDispatch: true,
           instanceId: this.instanceId(),
           label: this.label(),
-          latencyEnabled: this.latencyEnabled(),
-        });
-      },
-    });
+          latencyEnabled: this.latencyEnabled()
+        })
+      }
+    })
 
     effect(() => {
-      const enabled = this.latencyEnabled();
-      this.editor?.setLatencyEnabled(enabled);
-    });
-    destroyRef.onDestroy(() => this.editor?.destroy());
+      const enabled = this.latencyEnabled()
+      this.editor?.setLatencyEnabled(enabled)
+    })
+    destroyRef.onDestroy(() => this.editor?.destroy())
   }
 }

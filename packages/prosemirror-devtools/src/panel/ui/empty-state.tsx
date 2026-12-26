@@ -1,19 +1,24 @@
-import { Show, type JSX } from "solid-js";
+import { islandStyleProps } from '@codeui/styles/island'
+import { Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../styles";
+import { cx } from '../styles'
+
+import panelStyles from '../panel.module.css'
+import rowStyles from './rows.module.css'
+import surfaceStyles from './surfaces.module.css'
 
 export interface EmptyStateProps {
   /** One sentence saying what will appear here, or "Loading …". */
-  children: JSX.Element;
+  children: JSX.Element
   /** Optional second sentence saying how to make content appear. */
-  detail?: JSX.Element;
+  detail?: JSX.Element
   /** Optional single action, for example a button. */
-  action?: JSX.Element;
+  action?: JSX.Element
   /** Optional decorative mark shown above the text. */
-  mark?: JSX.Element;
+  mark?: JSX.Element
   /** Use "status" for loading and other transient states that should be announced. */
-  role?: "status" | undefined;
-  class?: string | undefined;
+  role?: 'status' | undefined
+  class?: string | undefined
 }
 
 /**
@@ -22,7 +27,10 @@ export interface EmptyStateProps {
  */
 export function EmptyState(props: EmptyStateProps): JSX.Element {
   return (
-    <div class={cx(panelStyles.pmEmptyState, props.class)} role={props.role}>
+    <div
+      {...islandStyleProps({ class: cx(panelStyles.pmEmptyState, props.class) })}
+      role={props.role}
+    >
       <div class={panelStyles.pmEmptyStateContent}>
         <Show when={props.mark}>{props.mark}</Show>
         <p class={panelStyles.pmEmptyStateText}>{props.children}</p>
@@ -34,7 +42,7 @@ export function EmptyState(props: EmptyStateProps): JSX.Element {
         </Show>
       </div>
     </div>
-  );
+  )
 }
 
 /** Shown when no ProseMirror view is registered with the inspector. */
@@ -42,15 +50,15 @@ export function NoInstancesState(): JSX.Element {
   return (
     <EmptyState
       detail={
-        <span class={panelStyles.pmMono}>Call attachProseMirrorDevtools({`{ view, id }`}).</span>
+        <span class={rowStyles.pmMono}>Call attachProseMirrorDevtools({`{ view, id }`}).</span>
       }
       mark={
-        <div aria-hidden="true" class={panelStyles.pmEmptyMark}>
+        <div aria-hidden="true" class={surfaceStyles.pmEmptyMark}>
           PM
         </div>
       }
     >
       No ProseMirror instances are registered.
     </EmptyState>
-  );
+  )
 }

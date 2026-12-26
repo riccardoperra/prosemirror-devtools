@@ -32,3 +32,6 @@ pnpm-debug.log*
 
 playwright-report/
 test-results/
+
+# Local inspector verification evidence
+/artifacts/

@@ -1,0 +1,35 @@
+@layer pm-inspector.reset, pm-inspector.cui;
+@layer pm-inspector.reset {
+  @scope ([data-prosemirror-ui]) {
+    :scope,
+    * {
+      box-sizing: border-box;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      margin: 0;
+      border: 0;
+      background: none;
+      border-radius: 0;
+      box-shadow: none;
+      text-transform: none;
+      letter-spacing: inherit;
+      font: inherit;
+      color: inherit;
+    }
+  }
+}
+@scope ([data-prosemirror-ui]) {
+  :where(:scope, :scope *):not(svg):not(svg *) {
+    all: revert-layer;
+  }
+  :scope
+    :where(button, select, input, textarea, [tabindex]):not(
+      [data-cui='resizable-handle']
+    ):focus-visible {
+    outline: var(--cui-focus-width) solid var(--cui-focus-color);
+    outline-offset: calc(-1 * var(--cui-focus-width));
+  }
+}

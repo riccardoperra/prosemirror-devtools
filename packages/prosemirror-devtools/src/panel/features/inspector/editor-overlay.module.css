@@ -1,0 +1,21 @@
+@scope ([data-prosemirror-ui]) {
+  .pm-overlay-box {
+    position: absolute;
+    border: var(--cui-border-width-strong) solid var(--cui-action-brand-base);
+    background-color: var(--cui-action-brand-soft-base);
+  }
+  .pm-overlay-label {
+    position: absolute;
+    padding-inline: var(--cui-space-1);
+    background-color: var(--cui-action-brand-base);
+    border-radius: var(--cui-radius-badge);
+    color: var(--cui-action-brand-text);
+    font: var(--cui-font-weight-medium) var(--cui-font-size-xs)/var(--cui-font-line-height-normal)
+      var(--cui-font-family-mono);
+    white-space: nowrap;
+  }
+  .pm-overlay-box > .pm-overlay-label {
+    inset-inline-start: calc(-1 * var(--cui-border-width-strong));
+    inset-block-end: 100%;
+  }
+}

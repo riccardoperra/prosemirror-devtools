@@ -1,1 +1,1 @@
-export { createProseMirrorDevtoolsPlugin } from "prosemirror-inspector/angular";
+export { createProseMirrorDevtoolsPlugin } from 'prosemirror-inspector/angular'

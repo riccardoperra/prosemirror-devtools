@@ -1,25 +1,25 @@
-import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from "@tiptap/react";
-import { memo } from "react";
+import { mergeAttributes, Node } from '@tiptap/core'
+import { NodeViewWrapper, ReactNodeViewRenderer, type ReactNodeViewProps } from '@tiptap/react'
+import { memo } from 'react'
 
-import { traceCommand } from "../../devtools/session";
-import { NumberField } from "../../ui/fields";
-import { nodeNames } from "../document";
-import { formatDate, groupTimesheet, type TimesheetEntry } from "../model";
-import { useInvoiceView } from "../view-context";
-import { jsonAttribute } from "./attributes";
-import { sameNodeAndSelection } from "./memo";
+import { traceCommand } from '../../devtools/session'
+import { NumberField } from '../../ui/fields'
+import { nodeNames } from '../document'
+import { formatDate, groupTimesheet, type TimesheetEntry } from '../model'
+import { useInvoiceView } from '../view-context'
+import { jsonAttribute } from './attributes'
+import { sameNodeAndSelection } from './memo'
 
 function TimesheetView({ node, editor, updateAttributes }: ReactNodeViewProps) {
-  const { editable } = useInvoiceView();
-  const entries = node.attrs.entries as readonly TimesheetEntry[];
-  const groups = groupTimesheet(entries);
+  const { editable } = useInvoiceView()
+  const entries = node.attrs.entries as readonly TimesheetEntry[]
+  const groups = groupTimesheet(entries)
   const setHours = (index: number, hours: number) =>
-    traceCommand(editor, "Edit timesheet hours", () =>
+    traceCommand(editor, 'Edit timesheet hours', () =>
       updateAttributes({
-        entries: entries.map((entry, at) => (at === index ? { ...entry, hours } : entry)),
-      }),
-    );
+        entries: entries.map((entry, at) => (at === index ? { ...entry, hours } : entry))
+      })
+    )
   return (
     <NodeViewWrapper className="timesheet" contentEditable={false}>
       {groups.map((group) => (
@@ -30,7 +30,7 @@ function TimesheetView({ node, editor, updateAttributes }: ReactNodeViewProps) {
           </caption>
           <tbody>
             {group.entries.map((entry) => {
-              const index = entries.indexOf(entry);
+              const index = entries.indexOf(entry)
               return (
                 <tr key={index}>
                   <td>{formatDate(entry.date)}</td>
@@ -46,25 +46,25 @@ function TimesheetView({ node, editor, updateAttributes }: ReactNodeViewProps) {
                     />
                   </td>
                 </tr>
-              );
+              )
             })}
           </tbody>
         </table>
       ))}
     </NodeViewWrapper>
-  );
+  )
 }
 
 export const Timesheet = Node.create({
   name: nodeNames.timesheet,
-  group: "section",
+  group: 'section',
   atom: true,
   selectable: false,
-  addAttributes: () => ({ entries: jsonAttribute<TimesheetEntry[]>("entries", []) }),
-  parseHTML: () => [{ tag: "div[data-type=timesheet]" }],
+  addAttributes: () => ({ entries: jsonAttribute<TimesheetEntry[]>('entries', []) }),
+  parseHTML: () => [{ tag: 'div[data-type=timesheet]' }],
   renderHTML: ({ HTMLAttributes }) => [
-    "div",
-    mergeAttributes(HTMLAttributes, { "data-type": "timesheet" }),
+    'div',
+    mergeAttributes(HTMLAttributes, { 'data-type': 'timesheet' })
   ],
-  addNodeView: () => ReactNodeViewRenderer(memo(TimesheetView, sameNodeAndSelection)),
-});
+  addNodeView: () => ReactNodeViewRenderer(memo(TimesheetView, sameNodeAndSelection))
+})

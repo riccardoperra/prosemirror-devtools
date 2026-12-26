@@ -1,34 +1,36 @@
-import { barX } from "@tanstack/charts/bar";
-import { defineChart } from "@tanstack/charts/scene";
-import { text as textMark } from "@tanstack/charts/text";
-import { tooltip } from "@tanstack/charts/tooltip";
-import { portal } from "@tanstack/charts/tooltip/portal";
-import { Chart } from "@tanstack/solid-charts";
-import { scaleBand, scaleLinear } from "d3-scale";
-import { createMemo, type JSX } from "solid-js";
+import { barX } from '@tanstack/charts/bar'
+import { defineChart } from '@tanstack/charts/scene'
+import { text as textMark } from '@tanstack/charts/text'
+import { tooltip } from '@tanstack/charts/tooltip'
+import { portal } from '@tanstack/charts/tooltip/portal'
+import { Chart } from '@tanstack/solid-charts'
+import { scaleBand, scaleLinear } from 'd3-scale'
+import { createMemo, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../../../styles";
+import type { PluginTimingGroup } from '../../../../performance/group-plugin-timings'
+import { cx } from '../../../styles'
 
-import type { PluginTimingGroup } from "../../../../performance/group-plugin-timings";
+import chartStyles from '../overview/chart.module.css'
+import costStyles from './cost.module.css'
 
 type PluginBarDatum = {
-  key: string;
-  pluginKey: string;
-  pluginLabel: string;
-  duration: number;
-  callCount: number;
-  hookCount: number;
-  fill: string;
-};
+  key: string
+  pluginKey: string
+  pluginLabel: string
+  duration: number
+  callCount: number
+  hookCount: number
+  fill: string
+}
 
 export interface PluginCostChartProps {
-  groups: readonly PluginTimingGroup[];
+  groups: readonly PluginTimingGroup[]
 }
 
 export function PluginCostChart(props: PluginCostChartProps): JSX.Element {
   const definition = createMemo(() => {
-    const maximum = Math.max(...props.groups.map((group) => group.duration), 0.001);
-    const labels = new Map(props.groups.map((group) => [group.pluginKey, group.pluginLabel]));
+    const maximum = Math.max(...props.groups.map((group) => group.duration), 0.001)
+    const labels = new Map(props.groups.map((group) => [group.pluginKey, group.pluginLabel]))
     const rows: PluginBarDatum[] = props.groups.map((group, index) => ({
       key: group.pluginKey,
       pluginKey: group.pluginKey,
@@ -36,28 +38,30 @@ export function PluginCostChart(props: PluginCostChartProps): JSX.Element {
       duration: group.duration,
       callCount: group.callCount,
       hookCount: group.hooks.length,
-      fill: index === 0 ? "var(--pm-yellow)" : index === 1 ? "var(--pm-accent)" : "var(--pm-green)",
-    }));
+      fill:
+        ['var(--prosemirror-devtools-warning)', 'var(--prosemirror-devtools-accent)'][index] ??
+        'var(--prosemirror-devtools-success)'
+    }))
     const mark = barX(rows, {
-      x: "duration",
-      y: "pluginKey",
-      key: "key",
+      x: 'duration',
+      y: 'pluginKey',
+      key: 'key',
       fill: (datum) => datum.fill,
       inset: 2,
       maxThickness: 21,
-      radius: 2,
-    });
+      radius: 2
+    })
     const labelsMark = textMark(rows, {
-      x: "duration",
-      y: "pluginKey",
-      text: (datum) => `${datum.duration < 0.01 ? "<0.01" : datum.duration.toFixed(2)} ms`,
+      x: 'duration',
+      y: 'pluginKey',
+      text: (datum) => `${datum.duration < 0.01 ? '<0.01' : datum.duration.toFixed(2)} ms`,
       key: (datum) => `${datum.key}:label`,
-      fill: "var(--pm-text)",
+      fill: 'var(--prosemirror-devtools-text)',
       fontSize: 9,
       fontWeight: 700,
-      anchor: "start",
-      dx: 5,
-    });
+      anchor: 'start',
+      dx: 5
+    })
     return defineChart({
       marks: [mark, labelsMark] as const,
       scales: {
@@ -72,39 +76,39 @@ export function PluginCostChart(props: PluginCostChartProps): JSX.Element {
             ticks: {
               size: 0,
               padding: 6,
-              format: (value) => labels.get(String(value)) ?? String(value),
+              format: (value) => labels.get(String(value)) ?? String(value)
             },
-            tickLabels: { fontSize: 10, fontWeight: 650, thin: false },
-          },
-        },
+            tickLabels: { fontSize: 10, fontWeight: 650, thin: false }
+          }
+        }
       },
       animate: false,
       keyboard: true,
       tooltip: {
         use: tooltip,
         portal,
-        anchor: "pointer",
-        placement: ["top", "right", "left", "bottom"],
+        anchor: 'pointer',
+        placement: ['top', 'right', 'left', 'bottom'],
         content(points) {
-          const datum = points[0]?.datum;
+          const datum = points[0]?.datum
           return datum
             ? {
                 title: datum.pluginLabel,
                 color: datum.fill,
                 rows: [
-                  { label: "Full sync", value: `${datum.duration.toFixed(2)} ms` },
-                  { label: "Hooks", value: String(datum.hookCount) },
-                  { label: "Calls", value: String(datum.callCount) },
-                ],
+                  { label: 'Full sync', value: `${datum.duration.toFixed(2)} ms` },
+                  { label: 'Hooks', value: String(datum.hookCount) },
+                  { label: 'Calls', value: String(datum.callCount) }
+                ]
               }
-            : { rows: [] };
-        },
-      },
-    });
-  });
+            : { rows: [] }
+        }
+      }
+    })
+  })
 
   return (
-    <div class={cx(panelStyles.pmTanstackChart, panelStyles.pmPluginCostChart)}>
+    <div class={cx(chartStyles.pmTanstackChart, costStyles.pmPluginCostChart)}>
       <Chart
         ariaDescription="Plugins sorted from the largest full synchronous cost to the smallest."
         ariaLabel="Plugin cost ranking"
@@ -113,5 +117,5 @@ export function PluginCostChart(props: PluginCostChartProps): JSX.Element {
         initialWidth={520}
       />
     </div>
-  );
+  )
 }

@@ -1,22 +1,22 @@
-"use client";
+'use client'
 
-import * as noOp from "./no-op";
-import * as panel from "./panel";
-import * as plugin from "./plugin";
-import * as registration from "./use-prosemirror-devtools";
+import * as noOp from './no-op'
+import * as panel from './panel'
+import * as plugin from './plugin'
+import * as registration from './use-prosemirror-devtools'
 
-const development = process.env.NODE_ENV === "development";
+const development = process.env.NODE_ENV === 'development'
 
 export const ProseMirrorDevtoolsPanel: typeof panel.ProseMirrorDevtoolsPanel = development
   ? panel.ProseMirrorDevtoolsPanel
-  : noOp.ProseMirrorDevtoolsPanelNoOp;
+  : noOp.ProseMirrorDevtoolsPanelNoOp
 export const createProseMirrorDevtoolsPlugin: typeof plugin.createProseMirrorDevtoolsPlugin =
-  development ? plugin.createProseMirrorDevtoolsPlugin : noOp.createProseMirrorDevtoolsPluginNoOp;
+  development ? plugin.createProseMirrorDevtoolsPlugin : noOp.createProseMirrorDevtoolsPluginNoOp
 export const useProseMirrorDevtools: typeof registration.useProseMirrorDevtools = development
   ? registration.useProseMirrorDevtools
-  : noOp.useProseMirrorDevtoolsNoOp;
+  : noOp.useProseMirrorDevtoolsNoOp
 
-export type { CreateProseMirrorDevtoolsPluginOptions } from "../types";
-export type { ProseMirrorDevtoolsPreactInit } from "./panel";
-export type { ProseMirrorDevtoolsPreactPlugin } from "./plugin";
-export type { UseProseMirrorDevtoolsOptions } from "./use-prosemirror-devtools";
+export type { CreateProseMirrorDevtoolsPluginOptions } from '../types'
+export type { ProseMirrorDevtoolsPreactInit } from './panel'
+export type { ProseMirrorDevtoolsPreactPlugin } from './plugin'
+export type { UseProseMirrorDevtoolsOptions } from './use-prosemirror-devtools'

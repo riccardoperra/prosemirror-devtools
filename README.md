@@ -65,27 +65,27 @@ Create a devtools session before you create the editor. Plugin instrumentation i
 is what makes per-plugin timings available.
 
 ```ts
-import { EditorState } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
-import { createProseMirrorDevtoolsSession } from "prosemirror-inspector/core";
+import { createProseMirrorDevtoolsSession } from 'prosemirror-inspector/core'
+import { EditorState } from 'prosemirror-state'
+import { EditorView } from 'prosemirror-view'
 
 const devtools = import.meta.env.DEV
   ? createProseMirrorDevtoolsSession({
-      id: "main-editor",
-      label: "Main editor",
-      captureProfile: "bounded",
+      id: 'main-editor',
+      label: 'Main editor',
+      captureProfile: 'bounded'
     })
-  : null;
+  : null
 
-const plugins = devtools ? devtools.instrumentPlugins(rawPlugins) : rawPlugins;
-const state = EditorState.create({ schema, plugins });
-const view = new EditorView(document.querySelector("#editor")!, { state });
+const plugins = devtools ? devtools.instrumentPlugins(rawPlugins) : rawPlugins
+const state = EditorState.create({ schema, plugins })
+const view = new EditorView(document.querySelector('#editor')!, { state })
 
-devtools?.attach(view);
+devtools?.attach(view)
 
 // When the editor is removed:
-devtools?.dispose();
-view.destroy();
+devtools?.dispose()
+view.destroy()
 ```
 
 Here, `schema` and `rawPlugins` are your existing editor configuration. Run this setup only in
@@ -95,11 +95,11 @@ and attach the completed view.
 ### Mount a panel without a framework
 
 ```ts
-import { mountProseMirrorDevtools } from "prosemirror-inspector/standalone";
+import { mountProseMirrorDevtools } from 'prosemirror-inspector/standalone'
 
-const panel = mountProseMirrorDevtools(container, { defaultPanel: "state" });
-panel.update({ defaultPanel: "history", theme: "dark" });
-panel.unmount();
+const panel = mountProseMirrorDevtools(container, { defaultPanel: 'state' })
+panel.update({ defaultPanel: 'history', theme: 'dark' })
+panel.unmount()
 ```
 
 The mount uses the shared panel and is inactive outside development. It does not attach an editor.
@@ -110,14 +110,14 @@ This React example renders the panel directly in the application. Matching panel
 available for Preact, Solid, Vue, Svelte, and Angular.
 
 ```tsx
-import { ProseMirrorDevtoolsPanel } from "prosemirror-inspector/react";
+import { ProseMirrorDevtoolsPanel } from 'prosemirror-inspector/react'
 
 export function EditorDevtools() {
   return (
     <aside style={{ height: 480 }}>
       <ProseMirrorDevtoolsPanel defaultPanel="state" />
     </aside>
-  );
+  )
 }
 ```
 
@@ -131,15 +131,15 @@ npm install --save-dev @tanstack/react-devtools
 ```
 
 ```tsx
-import { TanStackDevtools } from "@tanstack/react-devtools";
-import { createProseMirrorDevtoolsPlugin } from "prosemirror-inspector/react";
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { createProseMirrorDevtoolsPlugin } from 'prosemirror-inspector/react'
 
 const prosemirrorDevtools = createProseMirrorDevtoolsPlugin({
-  defaultOpen: false,
-});
+  defaultOpen: false
+})
 
 export function App() {
-  return <TanStackDevtools plugins={[prosemirrorDevtools]} />;
+  return <TanStackDevtools plugins={[prosemirrorDevtools]} />
 }
 ```
 
@@ -203,6 +203,30 @@ native environment:
 `pnpm build:pages` builds the site into `pages-dist/`. `pnpm screenshots` checks every page in a
 browser and regenerates the images in `site/screenshots/`. To add an example to the site, add a
 row to `scripts/examples.mjs`.
+
+## Working on the inspector
+
+Use Node 26 and pnpm 12.18.0. From the repository root, run the workspace checks and browser journeys.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm verify
+pnpm exec playwright install chromium
+pnpm verify:browser
+```
+
+The [package](./packages/prosemirror-devtools) owns capture, inspection, framework adapters and the shared panel. The [examples](./examples) exercise the built package. The [design guide](./DESIGN.md) describes the CodeUI layout and embedding contract.
+
+| Command                                   | What it checks                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm verify`                             | Lint, formatting, preset behavior, builds, tests, TypeScript, generated docs and package exports |
+| `pnpm verify:browser`                     | Browser hosts, Chrome MCP and standalone inspector journeys                                      |
+| `pnpm verify:inspector document timeline` | Selected journeys with screenshots, ARIA snapshots and traces under `artifacts/inspector/`       |
+| `pnpm --silent lint:json`                 | Machine-readable Oxlint results for code and tests                                               |
+| `pnpm --silent lint:styles:json`          | Machine-readable ESLint results for styles and Angular templates                                 |
+| `pnpm format`                             | Apply the workspace Oxfmt preset                                                                 |
+
+Run `pnpm build:package` after package edits before driving the examples in isolation. See the [verification skill](./.agents/skills/verify-prosemirror-inspector/SKILL.md) for the feature map, evidence and cleanup. The [shared presets](./tooling/config/README.md) are pinned to an upstream revision and installed from the lockfile.
 
 ## License
 

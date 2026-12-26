@@ -1,29 +1,29 @@
-import { createAngularPlugin, type DevtoolsPluginProps } from "@tanstack/devtools-utils/angular";
+import { createAngularPlugin, type DevtoolsPluginProps } from '@tanstack/devtools-utils/angular'
 
-import { resolveProseMirrorDevtoolsPluginMetadata } from "../panel-props";
+import { resolveProseMirrorDevtoolsPluginMetadata } from '../panel-props'
 import type {
   CreateProseMirrorDevtoolsPluginOptions,
-  ResolvedProseMirrorDevtoolsAdapterPanelProps,
-} from "../types";
-import type { InjectProseMirrorDevtoolsOptions } from "./inject-prosemirror-devtools";
-import type { ProseMirrorDevtoolsAngularPanel } from "./panel";
-import type { ProseMirrorDevtoolsAngularPlugin } from "./plugin";
+  ResolvedProseMirrorDevtoolsAdapterPanelProps
+} from '../types'
+import type { InjectProseMirrorDevtoolsOptions } from './inject-prosemirror-devtools'
+import type { ProseMirrorDevtoolsAngularPanel } from './panel'
+import type { ProseMirrorDevtoolsAngularPlugin } from './plugin'
 
-type RuntimeProps = ResolvedProseMirrorDevtoolsAdapterPanelProps & DevtoolsPluginProps;
+type RuntimeProps = ResolvedProseMirrorDevtoolsAdapterPanelProps & DevtoolsPluginProps
 
 export const ProseMirrorDevtoolsPanelNoOp: ProseMirrorDevtoolsAngularPanel =
-  () => (_inputs, _host) => () => {};
+  () => (_inputs, _host) => () => {}
 
 export function createProseMirrorDevtoolsPluginNoOp(
-  options: CreateProseMirrorDevtoolsPluginOptions = {},
+  options: CreateProseMirrorDevtoolsPluginOptions = {}
 ): ProseMirrorDevtoolsAngularPlugin {
   const [, PluginNoOp] = createAngularPlugin<RuntimeProps>({
     render: ProseMirrorDevtoolsPanelNoOp,
-    ...resolveProseMirrorDevtoolsPluginMetadata(options),
-  });
-  return PluginNoOp();
+    ...resolveProseMirrorDevtoolsPluginMetadata(options)
+  })
+  return PluginNoOp()
 }
 
 export function injectProseMirrorDevtoolsNoOp(
-  _options: () => InjectProseMirrorDevtoolsOptions,
+  _options: () => InjectProseMirrorDevtoolsOptions
 ): void {}

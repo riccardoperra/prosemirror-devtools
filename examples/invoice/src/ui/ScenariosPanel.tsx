@@ -1,19 +1,20 @@
-import type { Editor } from "@tiptap/core";
-import { useState } from "react";
+import type { Editor } from '@tiptap/core'
+import { useState } from 'react'
 
-import { useCollab } from "../collab/context";
-import { useDevtools } from "../devtools/context";
-import { panelSections, scenarios } from "../scenarios";
-import { LoadLab } from "./LoadLab";
-import { OutlinePanel } from "./OutlinePanel";
+import { useCollab } from '../collab/context'
+import { useDevtools } from '../devtools/context'
+import { panelSections } from '../scenario'
+import { scenarios } from '../scenarios'
+import { LoadLab } from './LoadLab'
+import { OutlinePanel } from './OutlinePanel'
 
-type Outcome = "applied" | "no-op";
+type Outcome = 'applied' | 'no-op'
 
 export function ScenariosPanel({ editor }: { editor: Editor }) {
-  const [outcomes, setOutcomes] = useState<Readonly<Record<string, Outcome>>>({});
-  const devtools = useDevtools();
-  const collab = useCollab();
-  const mode = collab ? "room" : "solo";
+  const [outcomes, setOutcomes] = useState<Readonly<Record<string, Outcome>>>({})
+  const devtools = useDevtools()
+  const collab = useCollab()
+  const mode = collab ? 'room' : 'solo'
   return (
     <aside className="sidebar sidebar-start" aria-label="Outline, scenarios and load lab">
       <OutlinePanel editor={editor} />
@@ -37,7 +38,7 @@ export function ScenariosPanel({ editor }: { editor: Editor }) {
                           {panelSections[panel] === panel
                             ? panel
                             : `${panelSections[panel]} › ${panel}`}
-                        </span>{" "}
+                        </span>{' '}
                         {observe}
                       </p>
                     ))}
@@ -47,18 +48,18 @@ export function ScenariosPanel({ editor }: { editor: Editor }) {
                         aria-label={`Run ${scenario.title}`}
                         onClick={async () => {
                           const outcome = (await scenario.run(editor, devtools, collab))
-                            ? "applied"
-                            : "no-op";
-                          setOutcomes((current) => ({ ...current, [scenario.id]: outcome }));
+                            ? 'applied'
+                            : 'no-op'
+                          setOutcomes((current) => ({ ...current, [scenario.id]: outcome }))
                         }}
                       >
                         Run
                       </button>
                       {outcomes[scenario.id] ? (
                         <output className={`scenario-outcome is-${outcomes[scenario.id]}`}>
-                          {outcomes[scenario.id] === "applied"
-                            ? "Dispatched"
-                            : "Nothing to do here"}
+                          {outcomes[scenario.id] === 'applied'
+                            ? 'Dispatched'
+                            : 'Nothing to do here'}
                         </output>
                       ) : null}
                     </div>
@@ -70,5 +71,5 @@ export function ScenariosPanel({ editor }: { editor: Editor }) {
       </details>
       <LoadLab editor={editor} />
     </aside>
-  );
+  )
 }

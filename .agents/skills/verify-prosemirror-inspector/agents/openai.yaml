@@ -1,0 +1,4 @@
+interface:
+  display_name: 'Verify ProseMirror Inspector'
+  short_description: 'Drive the inspector and capture browser evidence'
+  default_prompt: 'Use $verify-prosemirror-inspector to verify an inspector change and report the evidence.'

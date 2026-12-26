@@ -1,41 +1,41 @@
-import type { DevtoolsExtension, ProseMirrorInspector } from "prosemirror-inspector/core";
+import type { DevtoolsExtension, ProseMirrorInspector } from 'prosemirror-inspector/core'
 
 type TextImpactSample =
-  | { kind: "current"; characters: number }
-  | { kind: "dispatch"; before: number; after: number };
+  | { kind: 'current'; characters: number }
+  | { kind: 'dispatch'; before: number; after: number }
 
 const descriptor = {
-  id: "kitchen-sink-text-impact",
-  version: "1",
-  label: "Text impact",
-  description: "Counts the text characters before and after an editor dispatch.",
-  prerequisites: [],
-};
+  id: 'kitchen-sink-text-impact',
+  version: '1',
+  label: 'Text impact',
+  description: 'Counts the text characters before and after an editor dispatch.',
+  prerequisites: []
+}
 
-const characters = (text: string): number => Array.from(text).length;
+const characters = (text: string): number => Array.from(text).length
 
 export const textImpactInspector: ProseMirrorInspector<TextImpactSample> = {
   descriptor,
   read({ state }) {
     return {
-      kind: "available",
-      value: { kind: "current", characters: characters(state.doc.textContent) },
-    };
+      kind: 'available',
+      value: { kind: 'current', characters: characters(state.doc.textContent) }
+    }
   },
   capture({ beforeState, stateAfter }) {
     return {
-      kind: "available",
+      kind: 'available',
       value: {
-        kind: "dispatch",
+        kind: 'dispatch',
         before: characters(beforeState.doc.textContent),
-        after: characters(stateAfter.doc.textContent),
-      },
-    };
-  },
-};
+        after: characters(stateAfter.doc.textContent)
+      }
+    }
+  }
+}
 
 export const textImpactExtension: DevtoolsExtension = {
-  id: "kitchen-sink-text-impact-ui",
+  id: 'kitchen-sink-text-impact-ui',
   panels: [],
   dispatchPresenters: [
     {
@@ -44,22 +44,22 @@ export const textImpactExtension: DevtoolsExtension = {
       present({ value }) {
         if (
           !value ||
-          typeof value !== "object" ||
+          typeof value !== 'object' ||
           Array.isArray(value) ||
-          value.kind !== "dispatch"
+          value.kind !== 'dispatch'
         )
-          return;
-        const { before, after } = value;
-        if (typeof before !== "number" || typeof after !== "number" || before === after) return;
-        const delta = after - before;
+          return
+        const { before, after } = value
+        if (typeof before !== 'number' || typeof after !== 'number' || before === after) return
+        const delta = after - before
         return {
-          badge: "Text impact",
-          listLabel: `${delta > 0 ? "+" : ""}${delta} characters`,
-          label: delta > 0 ? "Text added" : "Text removed",
+          badge: 'Text impact',
+          listLabel: `${delta > 0 ? '+' : ''}${delta} characters`,
+          label: delta > 0 ? 'Text added' : 'Text removed',
           text: `${before} → ${after} characters`,
-          note: "Counts Unicode code points in the document text.",
-        };
-      },
-    },
-  ],
-};
+          note: 'Counts Unicode code points in the document text.'
+        }
+      }
+    }
+  ]
+}

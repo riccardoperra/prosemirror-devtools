@@ -71,15 +71,15 @@ to run an application scenario with separate browser and semantic evidence.
 Create the client from the same store as the session and panel.
 
 ```ts
-import { createProseMirrorInspectionClient } from "prosemirror-inspector/core";
 import {
   createProseMirrorAgentTools,
-  installProseMirrorChromeBridge,
-} from "prosemirror-inspector/agent";
+  installProseMirrorChromeBridge
+} from 'prosemirror-inspector/agent'
+import { createProseMirrorInspectionClient } from 'prosemirror-inspector/core'
 
-const client = createProseMirrorInspectionClient({ store });
-const tools = createProseMirrorAgentTools(client);
-const removeBridge = installProseMirrorChromeBridge(client);
+const client = createProseMirrorInspectionClient({ store })
+const tools = createProseMirrorAgentTools(client)
+const removeBridge = installProseMirrorChromeBridge(client)
 ```
 
 Run this setup behind the application's development flag. Dispose the bridge when its host is
@@ -100,11 +100,11 @@ A WebMCP-capable browser agent can discover the same tools without a Chrome DevT
 Register them behind the application's development guard.
 
 ```ts
-import { installProseMirrorWebMCPBridge } from "prosemirror-inspector/agent";
+import { installProseMirrorWebMCPBridge } from 'prosemirror-inspector/agent'
 
-const removeWebMCP = await installProseMirrorWebMCPBridge(client);
+const removeWebMCP = await installProseMirrorWebMCPBridge(client)
 // When the application host is removed:
-removeWebMCP?.();
+removeWebMCP?.()
 ```
 
 The adapter uses `document.modelContext` and supports the earlier `navigator.modelContext` API.
@@ -119,14 +119,14 @@ separate from semantic evidence. See the [native WebMCP guide](https://developer
 ## Check a semantic expectation
 
 ```ts
-import { evaluateProseMirrorInspection } from "prosemirror-inspector/agent";
+import { evaluateProseMirrorInspection } from 'prosemirror-inspector/agent'
 
-const result = client.query({ target, query: { kind: "selection" } });
+const result = client.query({ target, query: { kind: 'selection' } })
 const verdict = evaluateProseMirrorInspection(result, {
-  path: ["anchor"],
-  predicate: { kind: "equals", expected: expectedCaret },
-  completeness: "value",
-});
+  path: ['anchor'],
+  predicate: { kind: 'equals', expected: expectedCaret },
+  completeness: 'value'
+})
 ```
 
 Choose `completeness: "capture"` when a claim requires a complete trace. Use `"value"` for a

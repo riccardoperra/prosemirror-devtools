@@ -7,58 +7,58 @@ import {
   Show,
   Suspense,
   Switch,
-  type JSX,
-} from "solid-js";
+  type JSX
+} from 'solid-js'
 
-import { panelStyles } from "../styles";
-
-import type { RegisteredProseMirrorInstance } from "../../core/types";
-import { HistoryView } from "../features/history/history-view";
-import { DecorationsView } from "../features/decorations/decorations-view";
-import { EventsView } from "../features/events/events-view";
-import { PluginsView } from "../features/plugins/plugins-view";
-import { SchemaView } from "../features/schema/schema-view";
-import { SelectionView } from "../features/selection/selection-view";
-import { SnapshotsView } from "../features/snapshots/snapshots-view";
-import { StateView } from "../features/state/state-view";
-import type { ExternalPanelDefinition } from "../panel-registry";
-import type { ProseMirrorDevtoolsTab } from "../panel.types";
+import type { RegisteredProseMirrorInstance } from '../../core/types'
+import { DecorationsView } from '../features/decorations/decorations-view'
+import { EventsView } from '../features/events/events-view'
+import { HistoryView } from '../features/history/history-view'
+import { PluginsView } from '../features/plugins/plugins-view'
+import { SchemaView } from '../features/schema/schema-view'
+import { SelectionView } from '../features/selection/selection-view'
+import { SnapshotsView } from '../features/snapshots/snapshots-view'
+import { StateView } from '../features/state/state-view'
 import {
   usePanelAppearance,
   usePanelDataAccess,
   usePanelMeta,
   usePanelNavigation,
-  usePanelInspection,
-} from "../panel-provider";
-import { useActiveInstance } from "../store/selectors";
-import { EmptyState, NoInstancesState } from "../ui/empty-state";
-import { HistoricalPanel } from "./historical-panel";
-import { InspectionContextView } from "./inspection-context-view";
+  usePanelInspection
+} from '../panel-provider'
+import type { ExternalPanelDefinition } from '../panel-registry'
+import type { ProseMirrorDevtoolsTab } from '../panel.types'
+import { useActiveInstance } from '../store/selectors'
+import { EmptyState, NoInstancesState } from '../ui/empty-state'
+import { HistoricalPanel } from './historical-panel'
+import { InspectionContextView } from './inspection-context-view'
+
+import navigationStyles from './navigation.module.css'
 
 const PerformanceView = lazy(async () => {
-  const module = await import("../features/performance/performance-view");
-  return { default: module.PerformanceView };
-});
+  const module = await import('../features/performance/performance-view')
+  return { default: module.PerformanceView }
+})
 
 interface ExtensionPanelViewProps {
-  definition: ExternalPanelDefinition;
+  definition: ExternalPanelDefinition
 }
 
 function ExtensionPanelView(props: ExtensionPanelViewProps): JSX.Element {
-  let container: HTMLDivElement | undefined;
-  const { data, actions } = usePanelDataAccess();
-  const appearance = usePanelAppearance();
-  const navigation = usePanelNavigation();
+  let container: HTMLDivElement | undefined
+  const { data, actions } = usePanelDataAccess()
+  const appearance = usePanelAppearance()
+  const navigation = usePanelNavigation()
 
   createEffect(() => {
-    const mountElement = container;
-    if (!mountElement) return;
-    const definition = props.definition;
-    const density = appearance.density();
-    const theme = appearance.resolvedTheme();
-    const activePanelId = navigation.activePanel();
-    const controller = new AbortController();
-    let cleanup: void | (() => void);
+    const mountElement = container
+    if (!mountElement) return
+    const definition = props.definition
+    const density = appearance.density()
+    const theme = appearance.resolvedTheme()
+    const activePanelId = navigation.activePanel()
+    const controller = new AbortController()
+    let cleanup: void | (() => void)
 
     try {
       cleanup = definition.panel.mount(mountElement, {
@@ -70,71 +70,71 @@ function ExtensionPanelView(props: ExtensionPanelViewProps): JSX.Element {
           density,
           activePanelId,
           selectPanel: navigation.selectPanel,
-          signal: controller.signal,
-        },
-      });
+          signal: controller.signal
+        }
+      })
     } catch (error) {
-      controller.abort();
-      mountElement.replaceChildren();
-      throw error;
+      controller.abort()
+      mountElement.replaceChildren()
+      throw error
     }
 
     onCleanup(() => {
-      controller.abort();
+      controller.abort()
       try {
-        cleanup?.();
+        cleanup?.()
       } finally {
-        mountElement.replaceChildren();
+        mountElement.replaceChildren()
       }
-    });
-  });
+    })
+  })
 
   return (
     <div
-      class={panelStyles.pmExtensionPanel}
+      class={navigationStyles.pmExtensionPanel}
       data-extension-id={props.definition.extensionId}
       data-panel-id={props.definition.id}
       ref={(element) => {
-        container = element;
+        container = element
       }}
     />
-  );
+  )
 }
 
 interface ActivePanelViewProps {
-  tab: ProseMirrorDevtoolsTab;
-  instance: RegisteredProseMirrorInstance;
-  onClearHistory: () => void;
-  performanceDetailThresholdMs: number | undefined;
-  performanceFrameBudgetMs: number;
+  tab: ProseMirrorDevtoolsTab
+  instance: RegisteredProseMirrorInstance
+  onClearHistory: () => void
+  performanceDetailThresholdMs: number | undefined
+  performanceFrameBudgetMs: number
 }
 
 function ActivePanelView(props: ActivePanelViewProps): JSX.Element {
-  const inspection = usePanelInspection();
+  const inspection = usePanelInspection()
   const requiresHistoricalRead = (): boolean =>
-    inspection.moment().kind === "transaction" &&
-    ["state", "selection", "schema", "plugins", "decorations"].includes(props.tab);
+    inspection.moment().kind === 'transaction' &&
+    ['state', 'selection', 'schema', 'plugins', 'decorations'].includes(props.tab)
   return (
     <Show keyed when={props.instance.view}>
       {(_view) => (
         <Show when={!requiresHistoricalRead()} fallback={<HistoricalPanel panel={props.tab} />}>
           <Switch>
-            <Match when={props.tab === "state"}>
+            <Match when={props.tab === 'state'}>
               <StateView instance={props.instance} />
             </Match>
-            <Match when={props.tab === "history"}>
+            <Match when={props.tab === 'history'}>
               <HistoryView instance={props.instance} onClear={props.onClearHistory} />
             </Match>
-            <Match when={props.tab === "selection"}>
+            <Match when={props.tab === 'selection'}>
               <SelectionView instance={props.instance} />
             </Match>
-            <Match when={props.tab === "decorations"}>
+            <Match when={props.tab === 'decorations'}>
               <DecorationsView instance={props.instance} />
             </Match>
-            <Match when={props.tab === "events"}>
+            <Match when={props.tab === 'events'}>
               <EventsView instance={props.instance} />
             </Match>
-            <Match when={props.tab === "performance"}>
+            <Match when={props.tab === 'performance'}>
               <Suspense
                 fallback={<EmptyState role="status">Loading performance tools…</EmptyState>}
               >
@@ -145,54 +145,55 @@ function ActivePanelView(props: ActivePanelViewProps): JSX.Element {
                 />
               </Suspense>
             </Match>
-            <Match when={props.tab === "plugins"}>
+            <Match when={props.tab === 'plugins'}>
               <PluginsView instance={props.instance} />
             </Match>
-            <Match when={props.tab === "schema"}>
+            <Match when={props.tab === 'schema'}>
               <SchemaView instance={props.instance} />
             </Match>
-            <Match when={props.tab === "inspection-context"}>
+            <Match when={props.tab === 'inspection-context'}>
               <InspectionContextView />
             </Match>
-            <Match when={props.tab === "snapshots"}>
+            <Match when={props.tab === 'snapshots'}>
               <SnapshotsView instance={props.instance} />
             </Match>
           </Switch>
         </Show>
       )}
     </Show>
-  );
+  )
 }
 
 export interface PanelContentProps {
-  performanceDetailThresholdMs: number | undefined;
-  performanceFrameBudgetMs: number;
+  performanceDetailThresholdMs: number | undefined
+  performanceFrameBudgetMs: number
 }
 
 export function PanelContent(props: PanelContentProps): JSX.Element {
-  const { actions } = usePanelDataAccess();
-  const activeInstance = useActiveInstance();
-  const navigation = usePanelNavigation();
-  const meta = usePanelMeta();
+  const { actions } = usePanelDataAccess()
+  const activeInstance = useActiveInstance()
+  const navigation = usePanelNavigation()
+  const meta = usePanelMeta()
   const definition = createMemo(() =>
-    navigation.panels().find(({ id }) => id === navigation.activePanel()),
-  );
+    navigation.panels().find(({ id }) => id === navigation.activePanel())
+  )
   const extensionDefinition = createMemo(() => {
-    const current = definition();
-    return current?.kind === "extension" ? current : undefined;
-  });
+    const current = definition()
+    return current?.kind === 'extension' ? current : undefined
+  })
   const builtinDefinition = createMemo(() => {
-    const current = definition();
-    return current?.kind === "builtin" ? current : undefined;
-  });
+    const current = definition()
+    const instance = activeInstance()
+    return instance && current?.kind === 'builtin' ? { instance, tab: current.id } : undefined
+  })
   const showEmptyState = createMemo(
-    () => !activeInstance() && (definition()?.requiresInstance ?? true),
-  );
+    () => !activeInstance() && (definition()?.requiresInstance ?? true)
+  )
 
   return (
     <div
       aria-labelledby={meta.tabId(navigation.activePanel())}
-      class={panelStyles.pmBody}
+      class={navigationStyles.pmBody}
       id={meta.tabPanelId}
       role="tabpanel"
       tabIndex={0}
@@ -201,17 +202,19 @@ export function PanelContent(props: PanelContentProps): JSX.Element {
         <Show
           when={extensionDefinition()}
           fallback={
-            <Show when={activeInstance() && builtinDefinition()} fallback={<NoInstancesState />}>
-              <ActivePanelView
-                instance={activeInstance()!}
-                onClearHistory={() => {
-                  const instance = activeInstance();
-                  if (instance) actions.clearTransactions(instance.id);
-                }}
-                performanceDetailThresholdMs={props.performanceDetailThresholdMs}
-                performanceFrameBudgetMs={props.performanceFrameBudgetMs}
-                tab={builtinDefinition()!.id}
-              />
+            <Show when={builtinDefinition()} fallback={<NoInstancesState />}>
+              {(builtin) => (
+                <ActivePanelView
+                  instance={builtin().instance}
+                  onClearHistory={() => {
+                    const instance = activeInstance()
+                    if (instance) actions.clearTransactions(instance.id)
+                  }}
+                  performanceDetailThresholdMs={props.performanceDetailThresholdMs}
+                  performanceFrameBudgetMs={props.performanceFrameBudgetMs}
+                  tab={builtin().tab}
+                />
+              )}
             </Show>
           }
         >
@@ -219,5 +222,5 @@ export function PanelContent(props: PanelContentProps): JSX.Element {
         </Show>
       </Show>
     </div>
-  );
+  )
 }

@@ -17,7 +17,7 @@
 <main class="playground">
   <header class="playground-header"><h1>ProseMirror + Svelte playground</h1><span class="devtools-shortcut">Devtools <kbd>⌘⇧D</kbd></span></header>
   <section class="editor-workspace" aria-label="ProseMirror editor playground">
-    <div class="plugin-bar"><div class="plugin-list"><span>plugins:</span><code>history · keymap · wordCount</code></div><label class="plugin-toggle"><input bind:checked={latencyEnabled} type="checkbox" /> slow apply</label></div>
+    <div class="plugin-bar"><div class="plugin-list"><span>plugins:</span><code>history, keymap, wordCount</code></div><label class="plugin-toggle"><input bind:checked={latencyEnabled} type="checkbox" /> slow apply</label></div>
     <ProseMirrorEditor {latencyEnabled} />
   </section>
   <TanStackDevtools {config} plugins={[plugin]} />

@@ -147,7 +147,7 @@
     "dev": "tsdown --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src test",
+    "lint": "pnpm --workspace-root lint",
     "publint": "publint"
   },
   "keywords": [
@@ -260,6 +260,8 @@
     "y-protocols": "catalog:",
     "prosemirror-keymap": "catalog:",
     "@tiptap/y-tiptap": "catalog:",
-    "prosemirror-inputrules": "catalog:"
+    "prosemirror-inputrules": "catalog:",
+    "@codeui/styles": "catalog:",
+    "postcss": "catalog:"
   }
 }

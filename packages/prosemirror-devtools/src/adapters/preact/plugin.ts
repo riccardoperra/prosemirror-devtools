@@ -1,25 +1,25 @@
-import { h, type JSX } from "preact";
-import { createPreactPlugin, type DevtoolsPanelProps } from "@tanstack/devtools-utils/preact";
+import { createPreactPlugin, type DevtoolsPanelProps } from '@tanstack/devtools-utils/preact'
+import { h, type JSX } from 'preact'
 
 import {
   resolveProseMirrorDevtoolsAdapterPanelProps,
-  resolveProseMirrorDevtoolsPluginMetadata,
-} from "../panel-props";
-import type { CreateProseMirrorDevtoolsPluginOptions } from "../types";
-import { ProseMirrorDevtoolsPanel } from "./panel";
+  resolveProseMirrorDevtoolsPluginMetadata
+} from '../panel-props'
+import type { CreateProseMirrorDevtoolsPluginOptions } from '../types'
+import { ProseMirrorDevtoolsPanel } from './panel'
 
-export type ProseMirrorDevtoolsPreactPlugin = ReturnType<ReturnType<typeof createPreactPlugin>[0]>;
+export type ProseMirrorDevtoolsPreactPlugin = ReturnType<ReturnType<typeof createPreactPlugin>[0]>
 
 export function createProseMirrorDevtoolsPlugin(
-  options: CreateProseMirrorDevtoolsPluginOptions = {},
+  options: CreateProseMirrorDevtoolsPluginOptions = {}
 ): ProseMirrorDevtoolsPreactPlugin {
   const Component = (hostProps: DevtoolsPanelProps): JSX.Element =>
-    h(ProseMirrorDevtoolsPanel, resolveProseMirrorDevtoolsAdapterPanelProps(options, hostProps));
+    h(ProseMirrorDevtoolsPanel, resolveProseMirrorDevtoolsAdapterPanelProps(options, hostProps))
   const config: Parameters<typeof createPreactPlugin>[0] = {
     Component,
-    ...resolveProseMirrorDevtoolsPluginMetadata(options),
-  };
+    ...resolveProseMirrorDevtoolsPluginMetadata(options)
+  }
 
-  const [Plugin] = createPreactPlugin(config);
-  return Plugin();
+  const [Plugin] = createPreactPlugin(config)
+  return Plugin()
 }

@@ -1,24 +1,24 @@
-import type { Component } from "svelte";
+import type { Component } from 'svelte'
 
-import type { ProseMirrorDevtoolsPanelInit } from "../types";
-import { ProseMirrorDevtoolsPanel, type ProseMirrorDevtoolsSveltePanelProps } from "./panel";
+import type { ProseMirrorDevtoolsPanelInit } from '../types'
+import { ProseMirrorDevtoolsPanel, type ProseMirrorDevtoolsSveltePanelProps } from './panel'
 
 export interface CreateProseMirrorDevtoolsSveltePluginOptions extends ProseMirrorDevtoolsPanelInit {
-  name?: string;
+  name?: string
 }
 
 export interface ProseMirrorDevtoolsSveltePlugin {
-  name: string;
-  component: Component<ProseMirrorDevtoolsSveltePanelProps>;
-  props: ProseMirrorDevtoolsSveltePanelProps;
+  name: string
+  component: Component<ProseMirrorDevtoolsSveltePanelProps>
+  props: ProseMirrorDevtoolsSveltePanelProps
 }
 
 export function createProseMirrorDevtoolsPlugin(
-  options: CreateProseMirrorDevtoolsSveltePluginOptions = {},
+  options: CreateProseMirrorDevtoolsSveltePluginOptions = {}
 ): ProseMirrorDevtoolsSveltePlugin {
   return {
-    name: options.name ?? "ProseMirror",
+    name: options.name ?? 'ProseMirror',
     component: ProseMirrorDevtoolsPanel,
-    props: { devtoolsProps: options },
-  };
+    props: { devtoolsProps: options }
+  }
 }

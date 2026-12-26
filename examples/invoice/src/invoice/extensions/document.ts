@@ -1,9 +1,9 @@
-import { Node } from "@tiptap/core";
+import { Node } from '@tiptap/core'
 
-import { nodeNames } from "../document";
+import { nodeNames } from '../document'
 
 export const InvoiceDocument = Node.create({
-  name: "doc",
+  name: 'doc',
   topNode: true,
-  content: `${nodeNames.page}+`,
-});
+  content: `${nodeNames.page}+`
+})

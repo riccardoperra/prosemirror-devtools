@@ -1,25 +1,28 @@
-import type { PluginHook, PluginTimingSummary } from "../types";
+import { compositeKey } from '../composite-key'
+import type { PluginHook, PluginTimingSummary } from '../types'
 
 export type MutablePluginTimingSummary = {
-  pluginKey: string;
-  pluginLabel: string;
-  hook: PluginHook;
-  count: number;
-  total: number;
-  max: number;
-  last: number;
-};
+  pluginKey: string
+  pluginLabel: string
+  hook: PluginHook
+  count: number
+  total: number
+  max: number
+  last: number
+}
 
-export type PluginTimingAggregates = Map<string, MutablePluginTimingSummary>;
+export type PluginTimingAggregates = Map<string, MutablePluginTimingSummary>
 
 export function recordPluginTiming(
   aggregates: PluginTimingAggregates,
-  pluginKey: string,
-  pluginLabel: string,
-  hook: PluginHook,
-  duration: number,
+  {
+    pluginKey,
+    pluginLabel,
+    hook,
+    duration
+  }: { pluginKey: string; pluginLabel: string; hook: PluginHook; duration: number }
 ): void {
-  const aggregateKey = JSON.stringify([pluginKey, hook]);
+  const aggregateKey = compositeKey([pluginKey, hook])
   const aggregate = aggregates.get(aggregateKey) ?? {
     pluginKey,
     pluginLabel,
@@ -27,21 +30,21 @@ export function recordPluginTiming(
     count: 0,
     total: 0,
     max: 0,
-    last: 0,
-  };
-  aggregate.pluginLabel = pluginLabel;
-  aggregate.count += 1;
-  aggregate.total += duration;
-  aggregate.max = Math.max(aggregate.max, duration);
-  aggregate.last = duration;
-  aggregates.set(aggregateKey, aggregate);
+    last: 0
+  }
+  aggregate.pluginLabel = pluginLabel
+  aggregate.count += 1
+  aggregate.total += duration
+  aggregate.max = Math.max(aggregate.max, duration)
+  aggregate.last = duration
+  aggregates.set(aggregateKey, aggregate)
 }
 
 export function readPluginTimingSummaries(
-  aggregates: PluginTimingAggregates,
+  aggregates: PluginTimingAggregates
 ): readonly PluginTimingSummary[] {
   return Array.from(aggregates.values(), (value): PluginTimingSummary => ({
     ...value,
-    average: value.count === 0 ? 0 : value.total / value.count,
-  })).sort((a, b) => b.total - a.total);
+    average: value.count === 0 ? 0 : value.total / value.count
+  })).sort((a, b) => b.total - a.total)
 }

@@ -1,412 +1,310 @@
-import { Plugin } from "prosemirror-state";
-import type { PluginSpec, PluginView, StateField } from "prosemirror-state";
-import type { EditorProps, NodeView } from "prosemirror-view";
+import { Plugin } from 'prosemirror-state'
+import type { PluginSpec, PluginView, StateField } from 'prosemirror-state'
+import type { EditorProps } from 'prosemirror-view'
+
+import { compositeKey } from './composite-key'
+import { getDiagnosticsRecorder, type DevtoolsDiagnosticsController } from './diagnostics'
 import {
-  getDiagnosticsRecorder,
-  type DevtoolsDiagnosticsController,
-  type DevtoolsDiagnosticsRecorder,
-  type DevtoolsNodeViewTracker,
-} from "./diagnostics";
-import type { EditorState } from "prosemirror-state";
+  createPluginHooks,
+  isInstrumentationActive,
+  wrapNodeViewFactories,
+  wrapProps,
+  type LooseFunction,
+  type PluginHooks
+} from './instrument-hooks'
+import { prosemirrorDevtoolsStore } from './store/create-devtools-store'
+import type { DevtoolsStore, InstrumentPluginsOptions } from './types'
 
-import { prosemirrorDevtoolsStore } from "./store/create-devtools-store";
-import type { InstrumentPluginsOptions, PluginHook, DevtoolsStore } from "./types";
+type InstrumentedPluginMetadata = {
+  original: Plugin
+  instanceId: string
+  sessionId: string | undefined
+  pluginLabel: string
+  isActive: (() => boolean) | undefined
+  store: DevtoolsStore
+  diagnostics: DevtoolsDiagnosticsController | undefined
+}
 
-type LooseFunction = (this: unknown, ...args: unknown[]) => unknown;
-type LooseRecord = Record<PropertyKey, unknown>;
-const diagnosticsIds = new WeakMap<DevtoolsDiagnosticsController, number>();
-let nextDiagnosticsId = 0;
+type PluginInstrumentation = {
+  original: Plugin
+  store: DevtoolsStore
+  options: InstrumentPluginsOptions
+  hooks: PluginHooks
+}
+
+type FilterTransaction = NonNullable<PluginSpec<unknown>['filterTransaction']>
+type AppendTransaction = NonNullable<PluginSpec<unknown>['appendTransaction']>
+type CreatePluginView = NonNullable<PluginSpec<unknown>['view']>
+
+const diagnosticsIds = new WeakMap<DevtoolsDiagnosticsController, number>()
+let nextDiagnosticsId = 0
 
 const instrumentedPlugins = new WeakMap<
   Plugin,
   WeakMap<DevtoolsStore, Map<string, WeakRef<Plugin>>>
->();
-const instrumentedPluginMetadata = new WeakMap<
-  Plugin,
-  {
-    original: Plugin;
-    instanceId: string;
-    sessionId: string | undefined;
-    pluginLabel: string;
-    isActive: (() => boolean) | undefined;
-    store: DevtoolsStore;
-    diagnostics: DevtoolsDiagnosticsController | undefined;
-  }
->();
+>()
+const instrumentedPluginMetadata = new WeakMap<Plugin, InstrumentedPluginMetadata>()
 
 function runtimePluginKey(plugin: Plugin): string {
-  return (plugin as unknown as { key: string }).key;
+  return (plugin as unknown as { key: string }).key
 }
 
 function defaultPluginLabel(plugin: Plugin, index: number): string {
-  const normalized = runtimePluginKey(plugin).replace(/\$\d*$/, "");
-  return normalized === "plugin" ? `plugin #${index + 1}` : normalized;
+  const normalized = runtimePluginKey(plugin).replace(/\$\d*$/, '')
+  return normalized === 'plugin' ? `plugin #${index + 1}` : normalized
 }
 
-function wrapNodeView(
-  nodeView: NodeView,
-  measure: <T>(hook: PluginHook, run: () => T) => T,
-  tracker?: DevtoolsNodeViewTracker,
-  diagnosticsActive?: () => DevtoolsDiagnosticsRecorder | undefined,
-): NodeView {
-  const timedMethods = new Set([
-    "update",
-    "selectNode",
-    "deselectNode",
-    "setSelection",
-    "stopEvent",
-    "ignoreMutation",
-    "destroy",
-  ]);
-  const wrappers = new Map<PropertyKey, { source: LooseFunction; wrapped: LooseFunction }>();
-  const destroy = () => {
-    if (diagnosticsActive?.()) tracker?.run("destroy", () => {});
-  };
-  return new Proxy(nodeView, {
-    get(target, property) {
-      // Accessors on class-based NodeViews may read private fields, which require the original
-      // instance as their receiver just like the lifecycle methods below.
-      const value = Reflect.get(target, property, target) as unknown;
-      if (typeof property !== "string" || !timedMethods.has(property)) return value;
-      const ownDescriptor = Reflect.getOwnPropertyDescriptor(target, property);
-      if (
-        ownDescriptor &&
-        ownDescriptor.configurable === false &&
-        "value" in ownDescriptor &&
-        ownDescriptor.writable === false
-      ) {
-        return value;
-      }
-      if (property === "destroy" && value == null && tracker) return destroy;
-      if (typeof value !== "function") return value;
-      const cached = wrappers.get(property);
-      if (cached?.source === value) return cached.wrapped;
-      const source = value as LooseFunction;
-      const wrapped: LooseFunction = (...args: unknown[]) =>
-        measure(`nodeView.${property}`, () =>
-          tracker && diagnosticsActive?.()
-            ? tracker.run(property, () => Reflect.apply(source, target, args))
-            : Reflect.apply(source, target, args),
-        );
-      wrappers.set(property, { source, wrapped });
-      return wrapped;
-    },
-  });
+function diagnosticsIdFor(diagnostics: DevtoolsDiagnosticsController | undefined): number {
+  if (!diagnostics) return 0
+  const diagnosticsId = diagnosticsIds.get(diagnostics) ?? ++nextDiagnosticsId
+  diagnosticsIds.set(diagnostics, diagnosticsId)
+  return diagnosticsId
 }
 
-function wrapProps(
-  props: EditorProps<Plugin>,
-  measure: <T>(hook: PluginHook, run: () => T) => T,
-  originalPlugin: Plugin,
-  pluginKey: string,
-  pluginLabel: string,
-  diagnostics?: () => DevtoolsDiagnosticsRecorder | undefined,
-): EditorProps<Plugin> {
-  const wrapped: LooseRecord = { ...props };
-  for (const [name, value] of Object.entries(props)) {
-    if (typeof value === "function") {
-      wrapped[name] = function (this: unknown, ...args: unknown[]) {
-        return measure(`props.${name}`, () => {
-          const recorder = diagnostics?.();
-          const run = () => Reflect.apply(value as LooseFunction, originalPlugin, args);
-          if (recorder && name.startsWith("handle")) {
-            return recorder.traceEvent({ kind: "prop", name, pluginKey, pluginLabel }, args, run);
-          }
-          const result = run();
-          if (recorder && name === "decorations") {
-            const state = args[0] as EditorState;
-            recorder.observeDecorations(
-              pluginKey,
-              pluginLabel,
-              state.doc,
-              result as ReturnType<NonNullable<EditorProps["decorations"]>>,
-            );
-          }
-          return result;
-        });
-      };
-      continue;
-    }
-    if (name === "handleDOMEvents" && value && typeof value === "object") {
-      wrapped[name] = Object.fromEntries(
-        Object.entries(value).map(([eventName, handler]) => [
-          eventName,
-          typeof handler === "function"
-            ? function (this: unknown, ...args: unknown[]) {
-                return measure(`props.handleDOMEvents.${eventName}`, () => {
-                  const recorder = diagnostics?.();
-                  const run = () => Reflect.apply(handler as LooseFunction, originalPlugin, args);
-                  return recorder
-                    ? recorder.traceEvent(
-                        { kind: "dom-event", name: eventName, pluginKey, pluginLabel },
-                        args,
-                        run,
-                      )
-                    : run();
-                });
-              }
-            : handler,
-        ]),
-      );
-      continue;
-    }
-    if (name === "nodeViews" && value && typeof value === "object") {
-      wrapped[name] = wrapNodeViewFactories(value, measure, pluginKey, pluginLabel, diagnostics);
-    }
-  }
-  return wrapped as EditorProps<Plugin>;
-}
-
-function wrapNodeViewFactories<T extends object>(
-  nodeViews: T,
-  measure: <R>(hook: PluginHook, run: () => R) => R,
-  pluginKey: string,
-  pluginLabel: string,
-  diagnostics?: () => DevtoolsDiagnosticsRecorder | undefined,
-): T {
-  return Object.fromEntries(
-    Object.entries(nodeViews).map(([nodeName, factory]) => [
-      nodeName,
-      typeof factory === "function"
-        ? function (this: unknown, ...args: unknown[]) {
-            return measure(`props.nodeViews.${nodeName}`, () => {
-              const tracker = diagnostics?.()?.nodeView(pluginKey, pluginLabel, nodeName, args[2]);
-              const run = () => Reflect.apply(factory as LooseFunction, this, args);
-              const result = tracker ? tracker.run("create", run) : run();
-              return result && typeof result === "object"
-                ? wrapNodeView(result as NodeView, measure, tracker, diagnostics)
-                : result;
-            });
-          }
-        : factory,
-    ]),
-  ) as T;
-}
-
-function hookRunners(options: InstrumentPluginsOptions, pluginKey: string, pluginLabel: string) {
-  const store = options.store ?? prosemirrorDevtoolsStore;
-  const diagnostics = options.diagnostics
-    ? () =>
-        options.isActive && !options.isActive()
-          ? undefined
-          : getDiagnosticsRecorder(options.diagnostics)
-    : undefined;
-  const measure = <T>(hook: PluginHook, run: () => T): T => {
-    if (options.isActive && !options.isActive()) return run();
-    return store.measurePluginHook(
-      options.instanceId,
-      pluginKey,
-      pluginLabel,
-      hook,
-      run,
-      options.sessionId,
-    );
-  };
-  return { measure, diagnostics };
-}
-
-function wrapPlugin(plugin: Plugin, index: number, options: InstrumentPluginsOptions): Plugin {
-  const store = options.store ?? prosemirrorDevtoolsStore;
-  const metadata = instrumentedPluginMetadata.get(plugin);
-  // A wrapper reused in another editor/session must not call the old session's instrumentation.
-  const original = metadata?.original ?? plugin;
-  const pluginLabel =
-    options.getPluginLabel?.(original, index) ?? defaultPluginLabel(original, index);
-  if (
-    metadata?.instanceId === options.instanceId &&
+function isInstrumentedFor(
+  metadata: InstrumentedPluginMetadata,
+  {
+    options,
+    store,
+    pluginLabel
+  }: { options: InstrumentPluginsOptions; store: DevtoolsStore; pluginLabel: string }
+): boolean {
+  return (
+    metadata.instanceId === options.instanceId &&
     metadata.sessionId === options.sessionId &&
     metadata.pluginLabel === pluginLabel &&
     metadata.isActive === options.isActive &&
     metadata.diagnostics === options.diagnostics &&
     metadata.store === store
-  ) {
-    return plugin;
-  }
-  let diagnosticsId = 0;
-  if (options.diagnostics) {
-    diagnosticsId = diagnosticsIds.get(options.diagnostics) ?? ++nextDiagnosticsId;
-    diagnosticsIds.set(options.diagnostics, diagnosticsId);
-  }
-  const cacheKey = JSON.stringify([
-    options.instanceId,
-    options.sessionId ?? null,
-    pluginLabel,
-    diagnosticsId,
-  ]);
-  const cached = instrumentedPlugins.get(original)?.get(store)?.get(cacheKey);
-  const cachedPlugin = cached?.deref();
-  if (cachedPlugin && instrumentedPluginMetadata.get(cachedPlugin)?.isActive === options.isActive) {
-    return cachedPlugin;
-  }
+  )
+}
 
-  const pluginKey = runtimePluginKey(original);
-  const { measure, diagnostics } = hookRunners(options, pluginKey, pluginLabel);
-  const spec = original.spec as PluginSpec<unknown>;
-  const wrappedSpec: PluginSpec<unknown> = { ...spec };
-
-  if (spec.state) {
-    const field = spec.state;
-    const wrappedState: StateField<unknown> = {
-      init(config, state) {
-        return measure("state.init", () => field.init.call(original, config, state));
-      },
-      apply(transaction, value, oldState, newState) {
-        return measure("state.apply", () =>
-          field.apply.call(original, transaction, value, oldState, newState),
-        );
-      },
-    };
-    if (field.toJSON) {
-      wrappedState.toJSON = (value) => field.toJSON?.call(original, value);
+function wrapStateField(
+  field: StateField<unknown>,
+  { original, hooks }: PluginInstrumentation
+): StateField<unknown> {
+  const wrappedState: StateField<unknown> = {
+    init(config, state) {
+      return hooks.measure('state.init', () => field.init.call(original, config, state))
+    },
+    apply(...stateFieldApplyArguments) {
+      return hooks.measure('state.apply', () =>
+        field.apply.call(original, ...stateFieldApplyArguments)
+      )
     }
-    if (field.fromJSON) {
-      wrappedState.fromJSON = (config, value, state) =>
-        field.fromJSON?.call(original, config, value, state);
-    }
-    wrappedSpec.state = wrappedState;
   }
+  if (field.toJSON) {
+    wrappedState.toJSON = (value) => field.toJSON?.call(original, value)
+  }
+  if (field.fromJSON) {
+    wrappedState.fromJSON = (config, value, state) =>
+      field.fromJSON?.call(original, config, value, state)
+  }
+  return wrappedState
+}
 
-  if (spec.filterTransaction) {
-    const filter = spec.filterTransaction;
-    wrappedSpec.filterTransaction = (transaction, state) => {
-      let outcome: "accepted" | "rejected" | "error" = "error";
-      let error: unknown;
-      try {
-        const accepted = measure("filterTransaction", () =>
-          filter.call(original, transaction, state),
-        );
-        outcome = accepted ? "accepted" : "rejected";
-        return accepted;
-      } catch (caught) {
-        error = caught;
-        throw caught;
-      } finally {
-        if (!options.isActive || options.isActive()) {
-          store.observeFilter({
-            instanceId: options.instanceId,
-            pluginKey,
-            pluginLabel,
-            transaction,
-            outcome,
-            ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
-            ...(outcome === "error" ? { error } : {}),
-          });
+function wrapFilterTransaction(
+  filter: FilterTransaction,
+  { original, store, options, hooks }: PluginInstrumentation
+): FilterTransaction {
+  return (transaction, state) => {
+    let outcome: 'accepted' | 'rejected' | 'error' = 'error'
+    let error: unknown
+    try {
+      const accepted = hooks.measure('filterTransaction', () =>
+        filter.call(original, transaction, state)
+      )
+      outcome = accepted ? 'accepted' : 'rejected'
+      return accepted
+    } catch (caught) {
+      error = caught
+      throw caught
+    } finally {
+      if (isInstrumentationActive(options)) {
+        const observation: Parameters<DevtoolsStore['observeFilter']>[0] = {
+          instanceId: options.instanceId,
+          pluginKey: hooks.pluginKey,
+          pluginLabel: hooks.pluginLabel,
+          transaction,
+          outcome
         }
+        if (options.sessionId !== undefined) observation.sessionId = options.sessionId
+        if (outcome === 'error') observation.error = error
+        store.observeFilter(observation)
       }
-    };
+    }
+  }
+}
+
+function wrapAppendTransaction(
+  append: AppendTransaction,
+  { original, store, options, hooks }: PluginInstrumentation
+): AppendTransaction {
+  return (transactions, oldState, newState) => {
+    let appended: ReturnType<AppendTransaction>
+    let didThrow = true
+    let error: unknown
+    try {
+      appended = hooks.measure('appendTransaction', () =>
+        append.call(original, transactions, oldState, newState)
+      )
+      didThrow = false
+      return appended
+    } catch (caught) {
+      error = caught
+      throw caught
+    } finally {
+      if (isInstrumentationActive(options)) {
+        const observation: Parameters<DevtoolsStore['observeAppend']>[0] = {
+          instanceId: options.instanceId,
+          pluginKey: hooks.pluginKey,
+          pluginLabel: hooks.pluginLabel,
+          transactions,
+          appended,
+          didThrow
+        }
+        if (options.sessionId !== undefined) observation.sessionId = options.sessionId
+        if (didThrow) observation.error = error
+        store.observeAppend(observation)
+      }
+    }
+  }
+}
+
+function wrapPluginView(
+  createView: CreatePluginView,
+  { original, hooks: { measure } }: PluginInstrumentation
+): CreatePluginView {
+  return (view) =>
+    measure('view.create', () => {
+      const pluginView = createView.call(original, view)
+      const wrappedView: PluginView = {}
+      if (pluginView.update) {
+        wrappedView.update = (nextView, previousState) =>
+          measure('view.update', () => pluginView.update?.call(pluginView, nextView, previousState))
+      }
+      if (pluginView.destroy) {
+        wrappedView.destroy = () =>
+          measure('view.destroy', () => pluginView.destroy?.call(pluginView))
+      }
+      return wrappedView
+    })
+}
+
+function wrapSpec(instrumentation: PluginInstrumentation): PluginSpec<unknown> {
+  const { original, hooks } = instrumentation
+  const spec = original.spec as PluginSpec<unknown>
+  const wrappedSpec: PluginSpec<unknown> = { ...spec }
+  if (spec.state) wrappedSpec.state = wrapStateField(spec.state, instrumentation)
+  if (spec.filterTransaction) {
+    wrappedSpec.filterTransaction = wrapFilterTransaction(spec.filterTransaction, instrumentation)
   }
   if (spec.appendTransaction) {
-    const append = spec.appendTransaction;
-    wrappedSpec.appendTransaction = (transactions, oldState, newState) => {
-      let appended: ReturnType<NonNullable<PluginSpec<unknown>["appendTransaction"]>>;
-      let didThrow = true;
-      let error: unknown;
-      try {
-        appended = measure("appendTransaction", () =>
-          append.call(original, transactions, oldState, newState),
-        );
-        didThrow = false;
-        return appended;
-      } catch (caught) {
-        error = caught;
-        throw caught;
-      } finally {
-        if (!options.isActive || options.isActive()) {
-          store.observeAppend({
-            instanceId: options.instanceId,
-            pluginKey,
-            pluginLabel,
-            transactions,
-            appended,
-            ...(options.sessionId === undefined ? {} : { sessionId: options.sessionId }),
-            didThrow,
-            ...(didThrow ? { error } : {}),
-          });
-        }
-      }
-    };
+    wrappedSpec.appendTransaction = wrapAppendTransaction(spec.appendTransaction, instrumentation)
   }
-  if (spec.props) {
-    wrappedSpec.props = wrapProps(
-      spec.props as EditorProps<Plugin>,
-      measure,
-      original,
-      pluginKey,
-      pluginLabel,
-      diagnostics,
-    );
-  }
-  if (spec.view) {
-    const createView = spec.view;
-    wrappedSpec.view = (view) =>
-      measure("view.create", () => {
-        const pluginView = createView.call(original, view);
-        const wrappedView: PluginView = {};
-        if (pluginView.update) {
-          wrappedView.update = (nextView, previousState) =>
-            measure("view.update", () =>
-              pluginView.update?.call(pluginView, nextView, previousState),
-            );
-        }
-        if (pluginView.destroy) {
-          wrappedView.destroy = () =>
-            measure("view.destroy", () => pluginView.destroy?.call(pluginView));
-        }
-        return wrappedView;
-      });
-  }
+  if (spec.props) wrappedSpec.props = wrapProps(spec.props as EditorProps<Plugin>, hooks, original)
+  if (spec.view) wrappedSpec.view = wrapPluginView(spec.view, instrumentation)
+  return wrappedSpec
+}
 
-  const facade = new Plugin(wrappedSpec);
-  // A PluginSpec without an explicit PluginKey receives an internal generated key.
-  // Reusing the original string keeps state lookup stable for originalPlugin.getState.
-  if (!spec.key) {
-    (facade as unknown as { key: string }).key = runtimePluginKey(original);
+function createFacadeKeepingGeneratedStateKey(
+  wrappedSpec: PluginSpec<unknown>,
+  original: Plugin
+): Plugin {
+  const facade = new Plugin(wrappedSpec)
+  if (!wrappedSpec.key) {
+    ;(facade as unknown as { key: string }).key = runtimePluginKey(original)
   }
-  Object.setPrototypeOf(facade, Object.getPrototypeOf(original));
-  const bindings = new Map<PropertyKey, { source: LooseFunction; bound: LooseFunction }>();
-  const wrapped = new Proxy(facade, {
+  Object.setPrototypeOf(facade, Object.getPrototypeOf(original))
+  return facade
+}
+
+function createPluginProxy(facade: Plugin, original: Plugin): Plugin {
+  const bindings = new Map<PropertyKey, { source: LooseFunction; bound: LooseFunction }>()
+  return new Proxy(facade, {
     get(target, property) {
-      if (Object.hasOwn(target, property)) return Reflect.get(target, property, target);
-      const value: unknown = Reflect.get(original, property, original);
-      if (typeof value !== "function" || property === "constructor") return value;
-      const cached = bindings.get(property);
-      if (cached?.source === value) return cached.bound;
-      const source = value as LooseFunction;
-      const bound = source.bind(original);
-      bindings.set(property, { source, bound });
-      return bound;
+      if (Object.hasOwn(target, property)) return Reflect.get(target, property, target)
+      const value: unknown = Reflect.get(original, property, original)
+      if (typeof value !== 'function' || property === 'constructor') return value
+      const cached = bindings.get(property)
+      if (cached?.source === value) return cached.bound
+      const source = value as LooseFunction
+      const bound = source.bind(original)
+      bindings.set(property, { source, bound })
+      return bound
     },
     set(target, property, value) {
-      const receiver = Object.hasOwn(target, property) ? target : original;
-      return Reflect.set(receiver, property, value, receiver);
+      const receiver = Object.hasOwn(target, property) ? target : original
+      return Reflect.set(receiver, property, value, receiver)
     },
     has(target, property) {
-      return Reflect.has(target, property) || Reflect.has(original, property);
+      return Reflect.has(target, property) || Reflect.has(original, property)
     },
     ownKeys(target) {
-      const keys = Reflect.ownKeys(target);
+      const keys = Reflect.ownKeys(target)
       return Reflect.isExtensible(target)
         ? [...new Set([...keys, ...Reflect.ownKeys(original)])]
-        : keys;
+        : keys
     },
     getOwnPropertyDescriptor(target, property) {
-      const descriptor = Reflect.getOwnPropertyDescriptor(target, property);
-      if (descriptor || !Reflect.isExtensible(target)) return descriptor;
-      const originalDescriptor = Reflect.getOwnPropertyDescriptor(original, property);
-      return originalDescriptor ? { ...originalDescriptor, configurable: true } : undefined;
-    },
-  });
+      const descriptor = Reflect.getOwnPropertyDescriptor(target, property)
+      if (descriptor || !Reflect.isExtensible(target)) return descriptor
+      const originalDescriptor = Reflect.getOwnPropertyDescriptor(original, property)
+      return originalDescriptor ? { ...originalDescriptor, configurable: true } : undefined
+    }
+  })
+}
 
-  const byStore = instrumentedPlugins.get(original) ?? new WeakMap();
-  const bySession = byStore.get(store) ?? new Map();
-  // The cache must not retain isActive closures (and their editor/session) after a wrapper dies.
-  // Reclaim expired keys when a shared plugin is instrumented for a subsequent editor lifecycle.
+function pruneCollectedWrappers(bySession: Map<string, WeakRef<Plugin>>): void {
   for (const [key, reference] of bySession) {
-    if (!reference.deref()) bySession.delete(key);
+    if (!reference.deref()) bySession.delete(key)
   }
-  bySession.set(cacheKey, new WeakRef(wrapped));
-  byStore.set(store, bySession);
-  instrumentedPlugins.set(original, byStore);
+}
+
+function rememberInstrumentedPlugin({
+  original,
+  store,
+  cacheKey,
+  wrapped
+}: {
+  original: Plugin
+  store: DevtoolsStore
+  cacheKey: string
+  wrapped: Plugin
+}): void {
+  const byStore = instrumentedPlugins.get(original) ?? new WeakMap()
+  const bySession = byStore.get(store) ?? new Map()
+  pruneCollectedWrappers(bySession)
+  bySession.set(cacheKey, new WeakRef(wrapped))
+  byStore.set(store, bySession)
+  instrumentedPlugins.set(original, byStore)
+}
+
+function wrapPlugin(plugin: Plugin, index: number, options: InstrumentPluginsOptions): Plugin {
+  const store = options.store ?? prosemirrorDevtoolsStore
+  const metadata = instrumentedPluginMetadata.get(plugin)
+  const original = metadata?.original ?? plugin
+  const pluginLabel =
+    options.getPluginLabel?.(original, index) ?? defaultPluginLabel(original, index)
+  if (metadata && isInstrumentedFor(metadata, { options, store, pluginLabel })) return plugin
+  const cacheKey = compositeKey([
+    options.instanceId,
+    options.sessionId,
+    pluginLabel,
+    diagnosticsIdFor(options.diagnostics)
+  ])
+  const cachedPlugin = instrumentedPlugins.get(original)?.get(store)?.get(cacheKey)?.deref()
+  if (cachedPlugin && instrumentedPluginMetadata.get(cachedPlugin)?.isActive === options.isActive) {
+    return cachedPlugin
+  }
+
+  const hooks = createPluginHooks(options, runtimePluginKey(original), pluginLabel)
+  const wrappedSpec = wrapSpec({ original, store, options, hooks })
+  const wrapped = createPluginProxy(
+    createFacadeKeepingGeneratedStateKey(wrappedSpec, original),
+    original
+  )
+  rememberInstrumentedPlugin({ original, store, cacheKey, wrapped })
   instrumentedPluginMetadata.set(wrapped, {
     original,
     instanceId: options.instanceId,
@@ -414,9 +312,9 @@ function wrapPlugin(plugin: Plugin, index: number, options: InstrumentPluginsOpt
     pluginLabel,
     isActive: options.isActive,
     store,
-    diagnostics: options.diagnostics,
-  });
-  return wrapped;
+    diagnostics: options.diagnostics
+  })
+  return wrapped
 }
 
 /**
@@ -425,22 +323,21 @@ function wrapPlugin(plugin: Plugin, index: number, options: InstrumentPluginsOpt
  */
 export function instrumentProseMirrorPlugins(
   plugins: readonly Plugin[],
-  options: InstrumentPluginsOptions,
+  options: InstrumentPluginsOptions
 ): Plugin[] {
-  const wrapped = plugins.map((plugin, index) => wrapPlugin(plugin, index, options));
-  getDiagnosticsRecorder(options.diagnostics)?.registerInstrumentedPlugins(wrapped.length);
-  return wrapped;
+  const wrapped = plugins.map((plugin, index) => wrapPlugin(plugin, index, options))
+  getDiagnosticsRecorder(options.diagnostics)?.registerInstrumentedPlugins(wrapped.length)
+  return wrapped
 }
 
 /**
  * Returns node view constructors that are timed and recorded like a plugin's `props.nodeViews`,
  * for node views passed to the EditorView directly. `source` names them in the Rendering panel.
  */
-export function instrumentProseMirrorNodeViews<T extends NonNullable<EditorProps["nodeViews"]>>(
+export function instrumentProseMirrorNodeViews<T extends NonNullable<EditorProps['nodeViews']>>(
   nodeViews: T,
-  options: Omit<InstrumentPluginsOptions, "getPluginLabel">,
-  source: { key: string; label: string },
+  options: Omit<InstrumentPluginsOptions, 'getPluginLabel'>,
+  source: { key: string; label: string }
 ): T {
-  const { measure, diagnostics } = hookRunners(options, source.key, source.label);
-  return wrapNodeViewFactories(nodeViews, measure, source.key, source.label, diagnostics);
+  return wrapNodeViewFactories(nodeViews, createPluginHooks(options, source.key, source.label))
 }

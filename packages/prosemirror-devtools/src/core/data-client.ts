@@ -2,8 +2,8 @@ import type {
   DevtoolsDispatchListener,
   DevtoolsInstanceDescriptor,
   DevtoolsStore,
-  RegisteredProseMirrorInstance,
-} from "./types";
+  RegisteredProseMirrorInstance
+} from './types'
 
 /**
  * A read-only live value exposed by the core store.
@@ -15,40 +15,39 @@ import type {
  */
 export interface DevtoolsReadable<T> {
   /** Returns the current value. */
-  (): T;
+  (): T
   /** Returns the current value. Equivalent to calling the readable. */
-  get(): T;
-  subscribe(listener: () => void): () => void;
+  get(): T
+  subscribe(listener: () => void): () => void
 }
 
 export interface DevtoolsDataClient {
-  readonly activeInstanceId: DevtoolsReadable<string | null>;
+  readonly activeInstanceId: DevtoolsReadable<string | null>
   /** Includes the live EditorView and therefore the complete current editor state. */
-  readonly activeInstance: DevtoolsReadable<RegisteredProseMirrorInstance | undefined>;
-  readonly instanceDescriptors: DevtoolsReadable<readonly DevtoolsInstanceDescriptor[]>;
-  instance(id: string): DevtoolsReadable<RegisteredProseMirrorInstance | undefined>;
-  subscribeDispatch(listener: DevtoolsDispatchListener): () => void;
+  readonly activeInstance: DevtoolsReadable<RegisteredProseMirrorInstance | undefined>
+  readonly instanceDescriptors: DevtoolsReadable<readonly DevtoolsInstanceDescriptor[]>
+  instance(id: string): DevtoolsReadable<RegisteredProseMirrorInstance | undefined>
+  subscribeDispatch(listener: DevtoolsDispatchListener): () => void
 }
 
 export interface DevtoolsDataActions {
-  setActiveInstance(id: string): void;
-  clearTransactions(id: string): void;
+  setActiveInstance(id: string): void
+  clearTransactions(id: string): void
 }
 
 export interface DevtoolsDataAccess {
-  readonly data: DevtoolsDataClient;
-  readonly actions: DevtoolsDataActions;
+  readonly data: DevtoolsDataClient
+  readonly actions: DevtoolsDataActions
 }
 
-/** Exposes a live store value without leaking any write capability to panel integrations. */
 function readable<T>(
   get: () => T,
-  subscribe: (listener: () => void) => () => void,
+  subscribe: (listener: () => void) => () => void
 ): DevtoolsReadable<T> {
-  const value = (() => get()) as DevtoolsReadable<T>;
-  value.get = get;
-  value.subscribe = subscribe;
-  return value;
+  const value = (() => get()) as DevtoolsReadable<T>
+  value.get = get
+  value.subscribe = subscribe
+  return value
 }
 
 /**
@@ -60,58 +59,58 @@ export function createDevtoolsDataAccess(store: DevtoolsStore): DevtoolsDataAcce
   const instanceReadables = new Map<
     string,
     DevtoolsReadable<RegisteredProseMirrorInstance | undefined>
-  >();
+  >()
 
-  const activeInstanceId = readable(store.getActiveInstanceId, store.subscribeActiveInstance);
+  const activeInstanceId = readable(store.getActiveInstanceId, store.subscribeActiveInstance)
   const instanceDescriptors = readable(
     store.getInstanceDescriptors,
-    store.subscribeInstanceDescriptors,
-  );
+    store.subscribeInstanceDescriptors
+  )
   const activeInstance = readable(
     () => {
-      const id = store.getActiveInstanceId();
-      return id === null ? undefined : store.getInstance(id);
+      const id = store.getActiveInstanceId()
+      return id === null ? undefined : store.getInstance(id)
     },
     (listener) => {
-      let unsubscribeInstance = (): void => {};
+      let unsubscribeInstance = (): void => {}
       const subscribeToCurrentInstance = (): void => {
-        unsubscribeInstance();
-        const id = store.getActiveInstanceId();
-        unsubscribeInstance = id === null ? () => {} : store.subscribeInstance(id, listener);
-      };
-      subscribeToCurrentInstance();
+        unsubscribeInstance()
+        const id = store.getActiveInstanceId()
+        unsubscribeInstance = id === null ? () => {} : store.subscribeInstance(id, listener)
+      }
+      subscribeToCurrentInstance()
       const unsubscribeActive = store.subscribeActiveInstance(() => {
-        subscribeToCurrentInstance();
-        listener();
-      });
+        subscribeToCurrentInstance()
+        listener()
+      })
       return () => {
-        unsubscribeActive();
-        unsubscribeInstance();
-      };
-    },
-  );
+        unsubscribeActive()
+        unsubscribeInstance()
+      }
+    }
+  )
 
   const instance = (id: string): DevtoolsReadable<RegisteredProseMirrorInstance | undefined> => {
-    const existing = instanceReadables.get(id);
-    if (existing) return existing;
+    const existing = instanceReadables.get(id)
+    if (existing) return existing
     const value = readable(
       () => store.getInstance(id),
-      (listener) => store.subscribeInstance(id, listener),
-    );
-    instanceReadables.set(id, value);
-    return value;
-  };
+      (listener) => store.subscribeInstance(id, listener)
+    )
+    instanceReadables.set(id, value)
+    return value
+  }
 
   const data: DevtoolsDataClient = {
     activeInstanceId,
     activeInstance,
     instanceDescriptors,
     instance,
-    subscribeDispatch: store.subscribeDispatch,
-  };
+    subscribeDispatch: store.subscribeDispatch
+  }
   const actions: DevtoolsDataActions = {
     setActiveInstance: store.setActiveInstance,
-    clearTransactions: store.clearTransactions,
-  };
-  return { data, actions };
+    clearTransactions: store.clearTransactions
+  }
+  return { data, actions }
 }

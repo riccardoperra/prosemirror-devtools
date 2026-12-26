@@ -52,27 +52,27 @@ Create a session before `EditorState` so it can optionally instrument the editor
 Attach the finished `EditorView`, then dispose the session during teardown.
 
 ```ts
-import { EditorState } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
-import { createProseMirrorDevtoolsSession } from "prosemirror-inspector/core";
+import { createProseMirrorDevtoolsSession } from 'prosemirror-inspector/core'
+import { EditorState } from 'prosemirror-state'
+import { EditorView } from 'prosemirror-view'
 
 const devtools = import.meta.env.DEV
   ? createProseMirrorDevtoolsSession({
-      id: "main-editor",
-      label: "Main editor",
-      captureProfile: "bounded",
+      id: 'main-editor',
+      label: 'Main editor',
+      captureProfile: 'bounded'
     })
-  : null;
+  : null
 
-const plugins = devtools ? devtools.instrumentPlugins(rawPlugins) : rawPlugins;
-const state = EditorState.create({ schema, plugins });
-const view = new EditorView(document.querySelector("#editor")!, { state });
+const plugins = devtools ? devtools.instrumentPlugins(rawPlugins) : rawPlugins
+const state = EditorState.create({ schema, plugins })
+const view = new EditorView(document.querySelector('#editor')!, { state })
 
-devtools?.attach(view);
+devtools?.attach(view)
 
 // When the editor is removed:
-devtools?.dispose();
-view.destroy();
+devtools?.dispose()
+view.destroy()
 ```
 
 `schema` and `rawPlugins` in this example are the application's existing editor configuration.
@@ -90,11 +90,11 @@ helpers automatically outside development, but direct core calls do not become n
 ### 2a. Mount without a framework
 
 ```ts
-import { mountProseMirrorDevtools } from "prosemirror-inspector/standalone";
+import { mountProseMirrorDevtools } from 'prosemirror-inspector/standalone'
 
-const panel = mountProseMirrorDevtools(container, { store, defaultPanel: "history" });
-panel.update({ store, theme: "dark" });
-panel.unmount();
+const panel = mountProseMirrorDevtools(container, { store, defaultPanel: 'history' })
+panel.update({ store, theme: 'dark' })
+panel.unmount()
 ```
 
 The mount uses the same renderer as the framework adapters. `update` replaces the options.
@@ -107,14 +107,14 @@ Framework adapters export a panel renderer that works without TanStack Devtools.
 example uses the framework component in a fixed-height area of the application:
 
 ```tsx
-import { ProseMirrorDevtoolsPanel } from "prosemirror-inspector/react";
+import { ProseMirrorDevtoolsPanel } from 'prosemirror-inspector/react'
 
 export function EditorDevtools() {
   return (
     <aside style={{ height: 480 }}>
       <ProseMirrorDevtoolsPanel defaultPanel="state" />
     </aside>
-  );
+  )
 }
 ```
 
@@ -132,16 +132,16 @@ npm install --save-dev @tanstack/react-devtools
 Create the plugin once, outside the application component, and pass it to the TanStack shell:
 
 ```tsx
-import { TanStackDevtools } from "@tanstack/react-devtools";
-import { createProseMirrorDevtoolsPlugin } from "prosemirror-inspector/react";
+import { TanStackDevtools } from '@tanstack/react-devtools'
+import { createProseMirrorDevtoolsPlugin } from 'prosemirror-inspector/react'
 
 const prosemirrorDevtools = createProseMirrorDevtoolsPlugin({
   defaultOpen: false,
-  defaultPanel: "state",
-});
+  defaultPanel: 'state'
+})
 
 export function App() {
-  return <TanStackDevtools plugins={[prosemirrorDevtools]} />;
+  return <TanStackDevtools plugins={[prosemirrorDevtools]} />
 }
 ```
 
@@ -154,15 +154,15 @@ editor state as in the quick start:
 
 ```ts
 const devtools = createProseMirrorDevtoolsSession({
-  id: "main-editor",
-  diagnostics: { limit: 200 }, // `true` uses the same default.
-});
-const plugins = devtools.instrumentPlugins(rawPlugins);
+  id: 'main-editor',
+  diagnostics: { limit: 200 } // `true` uses the same default.
+})
+const plugins = devtools.instrumentPlugins(rawPlugins)
 // Create the state and view with these plugins, then devtools.attach(view).
 
 function runBold() {
-  const run = () => toggleMark(schema.marks.strong)(view.state, view.dispatch, view);
-  return devtools.diagnostics ? devtools.diagnostics.traceCommand("Bold", run) : run();
+  const run = () => toggleMark(schema.marks.strong)(view.state, view.dispatch, view)
+  return devtools.diagnostics ? devtools.diagnostics.traceCommand('Bold', run) : run()
 }
 ```
 
@@ -229,10 +229,13 @@ adapter to stay active in a production build. `prosemirror-inspector/standalone/
 | Plugins     | Rendering         | Opt-in ranges/specs, position overlays, and NodeView lifecycle counters                            |
 | Context     | Context           | Capture status, installed inspectors, and a copyable diagnostic context                            |
 
-The top row of tabs lists the sections. A section with more than one panel shows its panels in a
-second row, and selecting the section again reopens the panel you last used in it. Navigation
-stays panel-based: `defaultPanel`, `activePanel` and `onActivePanelChange` take and report panel
-IDs such as `schema` or `history`, and the matching section opens on its own.
+The header lists the sections and the views for the current section. Select **Document** to
+choose State, Selection or Schema. Returning to a section reopens the last view you used there.
+On narrow panels, the editor controls move above the tabs and the section names become icons.
+Use the arrow keys to move between tabs and Home or End to jump to either end of the list.
+
+`defaultPanel`, `activePanel` and `onActivePanelChange` take and report panel IDs such as `schema`
+or `history`. The matching section opens automatically.
 
 Each panel host keeps its editor and inspection selection. Transactions and Performance share the
 selected dispatch. **Follow live** returns to the current state. Historical document and provider
@@ -270,23 +273,20 @@ host height, and both tab rows support arrow keys, Home, and End.
 spreads the inspector's hooks into it. Copy this file, for example as `tiptap-devtools.ts`:
 
 ```ts
-import { Extension, type Editor } from "@tiptap/core";
-import { createTiptapInspector } from "prosemirror-inspector/inspectors/tiptap";
-import {
-  createTiptapDevtoolsHooks,
-  type TiptapDevtoolsOptions,
-} from "prosemirror-inspector/tiptap";
+import { Extension, type Editor } from '@tiptap/core'
+import { createTiptapInspector } from 'prosemirror-inspector/inspectors/tiptap'
+import { createTiptapDevtoolsHooks, type TiptapDevtoolsOptions } from 'prosemirror-inspector/tiptap'
 
 export function createTiptapDevtools(options: TiptapDevtoolsOptions) {
   return Extension.create({
-    name: "prosemirrorDevtools",
+    name: 'prosemirrorDevtools',
     // Runs first, so the measured dispatch includes every lower-priority dispatch middleware.
     priority: 10_000,
     ...createTiptapDevtoolsHooks((editor: Editor) => ({
       ...options,
-      inspectors: [createTiptapInspector({ editor }), ...(options.inspectors ?? [])],
-    })),
-  });
+      inspectors: [createTiptapInspector({ editor }), ...(options.inspectors ?? [])]
+    }))
+  })
 }
 ```
 
@@ -294,8 +294,8 @@ Then add it to the editor:
 
 ```ts
 const editor = new Editor({
-  extensions: [StarterKit, createTiptapDevtools({ id: "main-editor", label: "Main editor" })],
-});
+  extensions: [StarterKit, createTiptapDevtools({ id: 'main-editor', label: 'Main editor' })]
+})
 ```
 
 Pass `diagnostics: true` to fill the **Events & commands** and **Rendering** panels. The
@@ -303,7 +303,7 @@ integration creates the controller and disposes it when the editor is destroyed.
 pass yourself stays yours to dispose.
 
 The [Tiptap example](https://github.com/riccardoperra/prosemirror-devtools/tree/main/examples/tiptap/src/tiptap-devtools.ts)
-imports the same file, so the browser tests cover it.
+contains the complete extension used by the browser tests.
 
 `createTiptapDevtoolsHooks` returns `onBeforeCreate`, `onCreate`, `dispatchTransaction`, and
 `onDestroy`. They call `setupTiptapDevtools`, `attachTiptapDevtools`, `dispatchTiptapTransaction`,
@@ -319,12 +319,12 @@ StarterKit's UndoRedo extension installs `history()` after `onBeforeCreate`. Add
 `createHistoryInspector()` without a plugin to see its undo and redo depths:
 
 ```ts
-import { createHistoryInspector } from "prosemirror-inspector/inspectors/history";
+import { createHistoryInspector } from 'prosemirror-inspector/inspectors/history'
 
 createTiptapDevtools({
-  id: "main-editor",
-  inspectors: [createHistoryInspector()],
-});
+  id: 'main-editor',
+  inspectors: [createHistoryInspector()]
+})
 ```
 
 Plugin instrumentation is enabled by default for this integration. It also covers node views that
@@ -342,10 +342,10 @@ the same editor. The extension's `onDestroy` still performs the final cleanup.
 
 ```ts
 useEffect(() => {
-  if (!editor) return;
-  resumeTiptapDevtools(editor);
-  return () => suspendTiptapDevtools(editor);
-}, [editor]);
+  if (!editor) return
+  resumeTiptapDevtools(editor)
+  return () => suspendTiptapDevtools(editor)
+}, [editor])
 ```
 
 ## Controlled React ProseMirror
@@ -393,14 +393,14 @@ panel will offer an instance selector.
 
 ```ts
 const articleDevtools = createProseMirrorDevtoolsSession({
-  id: "article-editor",
-  label: "Article",
-});
+  id: 'article-editor',
+  label: 'Article'
+})
 
 const commentsDevtools = createProseMirrorDevtoolsSession({
-  id: "comments-editor",
-  label: "Comments",
-});
+  id: 'comments-editor',
+  label: 'Comments'
+})
 ```
 
 Create a store when a test, application root, or panel must be isolated:
@@ -408,19 +408,19 @@ Create a store when a test, application root, or panel must be isolated:
 ```tsx
 import {
   createProseMirrorDevtoolsSession,
-  createProseMirrorDevtoolsStore,
-} from "prosemirror-inspector/core";
-import { ProseMirrorDevtoolsPanel } from "prosemirror-inspector/react";
+  createProseMirrorDevtoolsStore
+} from 'prosemirror-inspector/core'
+import { ProseMirrorDevtoolsPanel } from 'prosemirror-inspector/react'
 
-const store = createProseMirrorDevtoolsStore();
+const store = createProseMirrorDevtoolsStore()
 
 const devtools = createProseMirrorDevtoolsSession({
-  id: "main-editor",
-  store,
-});
+  id: 'main-editor',
+  store
+})
 
 export function Devtools() {
-  return <ProseMirrorDevtoolsPanel store={store} />;
+  return <ProseMirrorDevtoolsPanel store={store} />
 }
 ```
 
@@ -439,19 +439,19 @@ Add application-specific events or synchronous spans to the dispatch that is cur
 recorded:
 
 ```ts
-import { markProseMirrorDevtools, measureProseMirrorDevtools } from "prosemirror-inspector/core";
+import { markProseMirrorDevtools, measureProseMirrorDevtools } from 'prosemirror-inspector/core'
 
-markProseMirrorDevtools("main-editor", "Remote steps received", {
-  category: "collaboration",
-  data: { count: steps.length },
-});
+markProseMirrorDevtools('main-editor', 'Remote steps received', {
+  category: 'collaboration',
+  data: { count: steps.length }
+})
 
 const result = measureProseMirrorDevtools(
-  "main-editor",
-  "Rebase remote steps",
+  'main-editor',
+  'Rebase remote steps',
   () => rebaseSteps(steps),
-  { category: "collaboration", tone: "warning" },
-);
+  { category: 'collaboration', tone: 'warning' }
+)
 ```
 
 A point marker returns `false` when no dispatch is active. A measured callback always runs; it is
@@ -464,37 +464,37 @@ section of its own in the top row, placed by its `order`. An extension receives 
 actions, host details, and a cleanup signal.
 
 ```ts
-import type { DevtoolsExtension } from "prosemirror-inspector/core";
+import type { DevtoolsExtension } from 'prosemirror-inspector/core'
 
 export const collaborationExtension: DevtoolsExtension = {
-  id: "collaboration",
+  id: 'collaboration',
   panels: [
     {
-      id: "collaboration-status",
-      title: "Collaboration",
+      id: 'collaboration-status',
+      title: 'Collaboration',
       requiresInstance: false,
       mount(container, { data }) {
         const render = () => {
-          const editor = data.activeInstance();
-          container.textContent = editor ? `Active editor: ${editor.label}` : "No editor connected";
-        };
+          const editor = data.activeInstance()
+          container.textContent = editor ? `Active editor: ${editor.label}` : 'No editor connected'
+        }
 
-        render();
-        return data.activeInstance.subscribe(render);
-      },
-    },
-  ],
-};
+        render()
+        return data.activeInstance.subscribe(render)
+      }
+    }
+  ]
+}
 ```
 
 Pass the extension to either host:
 
 ```tsx
-<ProseMirrorDevtoolsPanel extensions={[collaborationExtension]} />;
+;<ProseMirrorDevtoolsPanel extensions={[collaborationExtension]} />
 
 const plugin = createProseMirrorDevtoolsPlugin({
-  extensions: [collaborationExtension],
-});
+  extensions: [collaborationExtension]
+})
 ```
 
 React hosts can use `createReactDevtoolsExtension` for React-rendered extension panels. All other
@@ -514,16 +514,16 @@ Pass the inspector's extension to the standalone panel or the TanStack plugin. T
 executions, pass the same inspector to the bridges your app uses.
 
 ```ts
-import { createProseMirrorWebMcpInspector } from "prosemirror-inspector";
+import { createProseMirrorWebMcpInspector } from 'prosemirror-inspector'
 import {
   installProseMirrorChromeBridge,
-  installProseMirrorWebMCPBridge,
-} from "prosemirror-inspector/agent";
+  installProseMirrorWebMCPBridge
+} from 'prosemirror-inspector/agent'
 
-const webMcp = createProseMirrorWebMcpInspector();
-const extensions = [webMcp.extension];
-const disposeChromeBridge = installProseMirrorChromeBridge(client, { inspector: webMcp });
-const disposeWebMcpBridge = await installProseMirrorWebMCPBridge(client, webMcp);
+const webMcp = createProseMirrorWebMcpInspector()
+const extensions = [webMcp.extension]
+const disposeChromeBridge = installProseMirrorChromeBridge(client, { inspector: webMcp })
+const disposeWebMcpBridge = await installProseMirrorWebMCPBridge(client, webMcp)
 ```
 
 Register custom ProseMirror tools through `webMcp.registerTool(tool)`. It returns a cleanup
@@ -537,10 +537,18 @@ and result previews. The inspector records calls while other tabs are open. On t
 The native panel accepts `theme="system"`, `"light"`, or `"dark"`. A panel hosted by TanStack
 Devtools inherits the shell theme and avoids duplicate appearance controls.
 
+The panel bundles CodeUI styles and scopes them to each inspector. You can mount two inspectors
+with different themes on the same page. The editor keeps its own theme.
+
+Drag the gap between the list and the details to resize them. Focus the separator and press the
+left or right arrow key to move it in 24px steps. Home and End select the minimum and maximum
+widths. The sidebar starts at 360px. The Performance comparison starts with two equal panes.
+When the inspector is 768px wide or narrower, the panes stack automatically.
+
 The panel loads scoped styles automatically. Stable `--prosemirror-devtools-*` CSS custom
 properties let applications and extension panels adjust colors, typography, shadows, and radius
 without depending on generated class names. Typed variable names are exported from
-`prosemirror-inspector/styles`; the compiled stylesheet is available as
+`prosemirror-inspector/styles`. The compiled stylesheet is available as
 `prosemirror-inspector/styles.css` for custom hosts.
 
 The panel does not use a shadow root, so it rolls back global element rules from the host page,
@@ -564,9 +572,9 @@ as custom tracks:
 
 ```ts
 const devtools = createProseMirrorDevtoolsSession({
-  id: "main-editor",
-  performanceExtension: true,
-});
+  id: 'main-editor',
+  performanceExtension: true
+})
 ```
 
 While recording in Chrome, enable **Capture settings → Show custom tracks**. Pass an options object
@@ -589,25 +597,25 @@ import {
   createSnapshot,
   loadSnapshots,
   persistSnapshots,
-  restoreSnapshot,
-} from "prosemirror-inspector/core";
+  restoreSnapshot
+} from 'prosemirror-inspector/core'
 ```
 
 ## Read evidence and run agent checks
 
 ```ts
-import { createProseMirrorInspectionClient } from "prosemirror-inspector/core";
 import {
   evaluateProseMirrorInspection,
-  installProseMirrorChromeBridge,
-} from "prosemirror-inspector/agent";
+  installProseMirrorChromeBridge
+} from 'prosemirror-inspector/agent'
+import { createProseMirrorInspectionClient } from 'prosemirror-inspector/core'
 
-const client = createProseMirrorInspectionClient({ store });
-const target = client.listEditors()[0]?.target;
+const client = createProseMirrorInspectionClient({ store })
+const target = client.listEditors()[0]?.target
 if (target) {
-  const pinned = client.pin({ target });
-  if (pinned.kind === "available") {
-    const document = client.read({ point: pinned.value, query: { kind: "document" } });
+  const pinned = client.pin({ target })
+  if (pinned.kind === 'available') {
+    const document = client.read({ point: pinned.value, query: { kind: 'document' } })
   }
 }
 ```
@@ -666,14 +674,14 @@ the binding applied from a remote update as `Remote · Yjs`. The package does no
 so the application supplies the key it installed:
 
 ```ts
-import { ySyncPluginKey, yUndoPluginKey } from "@tiptap/y-tiptap"; // or "y-prosemirror"
-import { createYjsInspector } from "prosemirror-inspector/inspectors/yjs";
+import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap' // or "y-prosemirror"
+import { createYjsInspector } from 'prosemirror-inspector/inspectors/yjs'
 
 const yjs = createYjsInspector({
   document: ydoc,
   syncPluginKey: ySyncPluginKey,
-  getUndoManager: () => yUndoPluginKey.getState(editor.state)?.undoManager,
-});
+  getUndoManager: () => yUndoPluginKey.getState(editor.state)?.undoManager
+})
 ```
 
 `createTransportObserver` from `prosemirror-inspector/inspectors/transport` accepts explicit

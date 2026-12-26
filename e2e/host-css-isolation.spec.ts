@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // Global element rules that real host applications ship.
 const hostileHostCss = `
@@ -34,31 +34,37 @@ const hostileHostCss = `
   }
   a { color: #f00; text-decoration: underline wavy; }
   :focus-visible { outline: 4px solid #f00; outline-offset: 4px; }
-`;
+`
 
 async function setHostileCss(page: Page, enabled: boolean): Promise<void> {
   await page.evaluate(
     ({ css, enabled }) => {
-      let style = document.getElementById("hostile-host-css");
+      let style = document.getElementById('hostile-host-css')
       if (!style) {
-        style = document.createElement("style");
-        style.id = "hostile-host-css";
-        style.textContent = css;
-        document.head.append(style);
+        style = document.createElement('style')
+        style.id = 'hostile-host-css'
+        style.textContent = css
+        document.head.append(style)
       }
-      style.setAttribute("media", enabled ? "all" : "not all");
+      style.setAttribute('media', enabled ? 'all' : 'not all')
     },
-    { css: hostileHostCss, enabled },
-  );
+    { css: hostileHostCss, enabled }
+  )
 }
 
-function measureElements(panel: Locator): Promise<string[]> {
+async function measureElements(panel: Locator): Promise<string[]> {
+  await panel.evaluate(async (root) => {
+    const transitions = root
+      .getAnimations({ subtree: true })
+      .filter((animation) => animation instanceof CSSTransition)
+    await Promise.allSettled(transitions.map((animation) => animation.finished))
+  })
   return panel.evaluate((root) =>
     Array.from(
-      root.querySelectorAll("button, select, input, textarea, table, th, td, ul, li, p, h2, h3"),
+      root.querySelectorAll('button, select, input, textarea, table, th, td, ul, li, p, h2, h3'),
       (element) => {
-        const rect = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
+        const rect = element.getBoundingClientRect()
+        const style = getComputedStyle(element)
         return [
           element.tagName,
           element.textContent?.trim().slice(0, 24),
@@ -74,69 +80,69 @@ function measureElements(panel: Locator): Promise<string[]> {
           style.fontWeight,
           style.lineHeight,
           style.letterSpacing,
-          style.textTransform,
-        ].join(" | ");
-      },
-    ),
-  );
+          style.textTransform
+        ].join(' | ')
+      }
+    )
+  )
 }
 
 async function expectContentInside(boxes: Locator, contentSelector?: string) {
   const overflowing = await boxes.evaluateAll(
     (elements, selector) =>
       elements.flatMap((box) => {
-        const node = selector ? box.querySelector(selector) : box;
-        if (!node) return [`${box.textContent?.trim()} has no content`];
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const inner = range.getBoundingClientRect();
-        const outer = box.getBoundingClientRect();
+        const node = selector ? box.querySelector(selector) : box
+        if (!node) return [`${box.textContent?.trim()} has no content`]
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const inner = range.getBoundingClientRect()
+        const outer = box.getBoundingClientRect()
         const inside =
           inner.top >= outer.top - 0.5 &&
           inner.bottom <= outer.bottom + 0.5 &&
           inner.left >= outer.left - 0.5 &&
-          inner.right <= outer.right + 0.5;
-        return inside ? [] : [`${box.textContent?.trim()}: ${JSON.stringify({ inner, outer })}`];
+          inner.right <= outer.right + 0.5
+        return inside ? [] : [`${box.textContent?.trim()}: ${JSON.stringify({ inner, outer })}`]
       }),
-    contentSelector,
-  );
-  expect(overflowing).toEqual([]);
+    contentSelector
+  )
+  expect(overflowing).toEqual([])
 }
 
-for (const host of ["standalone", "tanstack"]) {
+for (const host of ['standalone', 'tanstack']) {
   test(`${host} panel keeps its layout under global host element styles`, async ({ page }) => {
-    await page.goto(`http://127.0.0.1:${host === "tanstack" ? 4174 : 4180}`);
-    if (host === "tanstack")
-      await page.getByRole("button", { name: "Open TanStack Devtools", exact: true }).click();
-    const panel = page.getByRole("region", { name: "ProseMirror Inspector", exact: true });
+    await page.goto(`http://127.0.0.1:${host === 'tanstack' ? 4174 : 4180}`)
+    if (host === 'tanstack')
+      await page.getByRole('button', { name: 'Open TanStack Devtools', exact: true }).click()
+    const panel = page.getByRole('region', { name: 'ProseMirror Inspector', exact: true })
     await page
-      .getByRole("textbox", {
-        name: host === "tanstack" ? "Playground document rich text editor" : "Standalone editor",
-        exact: true,
+      .getByRole('textbox', {
+        name: host === 'tanstack' ? 'Playground document rich text editor' : 'Standalone editor',
+        exact: true
       })
-      .pressSequentially("xyz");
-    await page.getByRole("tab", { name: /^Timeline/ }).click();
-    const rows = panel.getByRole("button", { name: /^Inspect dispatch #/ });
-    await expect(rows.first()).toBeVisible();
+      .pressSequentially('xyz')
+    await page.getByRole('tab', { name: /^Timeline/ }).click()
+    const rows = panel.getByRole('button', { name: /^Inspect dispatch #/ })
+    await expect(rows.first()).toBeVisible()
 
-    for (const tab of ["Timeline", "Document", "Selection", "Context"]) {
-      await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
-      await setHostileCss(page, false);
-      const unstyled = await measureElements(panel);
-      await setHostileCss(page, true);
-      expect(await measureElements(panel), `${tab} under host CSS`).toEqual(unstyled);
+    for (const tab of ['Timeline', 'Document', 'Selection', 'Context']) {
+      await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).click()
+      await setHostileCss(page, false)
+      const unstyled = await measureElements(panel)
+      await setHostileCss(page, true)
+      expect(await measureElements(panel), `${tab} under host CSS`).toEqual(unstyled)
     }
 
-    await page.getByRole("tab", { name: /^Timeline/ }).click();
-    expect(await rows.count()).toBeGreaterThanOrEqual(3);
-    await expectContentInside(rows, "time");
-    await expectContentInside(panel.getByRole("tab"));
+    await page.getByRole('tab', { name: /^Timeline/ }).click()
+    expect(await rows.count()).toBeGreaterThanOrEqual(3)
+    await expectContentInside(rows, 'time')
+    await expectContentInside(panel.getByRole('tab'))
 
-    const timelineTab = page.getByRole("tab", { name: /^Timeline/ });
-    await timelineTab.focus();
-    await page.keyboard.press("ArrowRight");
-    const focused = panel.locator("[role=tab]:focus-visible");
-    await expect(focused).toHaveCount(1);
-    expect(await focused.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe("2px");
-  });
+    const timelineTab = page.getByRole('tab', { name: /^Timeline/ })
+    await timelineTab.focus()
+    await page.keyboard.press('ArrowRight')
+    const focused = panel.locator('[role=tab]:focus-visible')
+    await expect(focused).toHaveCount(1)
+    expect(await focused.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe('2px')
+  })
 }

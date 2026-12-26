@@ -1,4 +1,6 @@
-export type SignalListener = () => void;
+import { reportInspectorFailure } from '../report-failure'
+
+export type SignalListener = () => void
 
 /**
  * A tiny mutable value cell used by the framework-neutral store.
@@ -14,16 +16,16 @@ export type SignalListener = () => void;
  */
 export interface StoreSignal<T> {
   /** Returns the current value. Equivalent to `get()`. */
-  (): T;
+  (): T
   /** Returns the current value. */
-  get(): T;
+  get(): T
   /** Replaces the current value immediately. */
-  set(value: T): void;
+  set(value: T): void
   /**
    * Runs after the value changes and the surrounding batch, if any, commits. Multiple writes in
    * one batch produce one notification for this signal.
    */
-  subscribe(listener: SignalListener): () => void;
+  subscribe(listener: SignalListener): () => void
 }
 
 /**
@@ -36,18 +38,18 @@ export interface StoreSignal<T> {
  */
 export interface SignalScheduler {
   /** Runs a self-contained mutation and publishes its notifications atomically. */
-  batch<T>(run: () => T): T;
+  batch<T>(run: () => T): T
   /** Opens a batch whose lifetime may span separate begin/finish functions. Batches may nest. */
-  begin(): void;
+  begin(): void
   /** Closes one nesting level and publishes pending callbacks at the outermost boundary. */
-  end(): void;
+  end(): void
   /** Publishes now or queues the callback once by identity while a batch is open. */
-  schedule(publish: () => void): void;
+  schedule(publish: () => void): void
   /**
    * Holds delivery of unbatched writes until the current microtask checkpoint, or until an explicit
    * batch closes first. Writes stay readable immediately. Repeated calls share one checkpoint.
    */
-  deferToMicrotask(): void;
+  deferToMicrotask(): void
 }
 
 /**
@@ -59,60 +61,58 @@ export interface SignalScheduler {
  * one atomic notification boundary.
  */
 export function createSignalScheduler(): SignalScheduler {
-  const pending = new Set<() => void>();
-  let depth = 0;
-  let publishing = false;
-  let deferred = false;
+  const pending = new Set<() => void>()
+  let depth = 0
+  let publishing = false
+  let deferred = false
 
   const publish = (): void => {
-    if (depth > 0 || publishing) return;
-    publishing = true;
+    if (depth > 0 || publishing) return
+    publishing = true
     try {
-      // A listener may synchronously mutate another signal. Copy and clear before calling effects,
-      // then keep draining until no publication remains.
       while (pending.size > 0) {
-        const current = Array.from(pending);
-        pending.clear();
-        for (const notify of current) notify();
+        const publicationsQueuedBeforeListenersWriteAgain = Array.from(pending)
+        pending.clear()
+        for (const notify of publicationsQueuedBeforeListenersWriteAgain) notify()
       }
     } finally {
-      publishing = false;
+      publishing = false
     }
-  };
+  }
 
   const scheduler: SignalScheduler = {
     batch(run) {
-      scheduler.begin();
+      scheduler.begin()
       try {
-        return run();
+        return run()
       } finally {
-        scheduler.end();
+        scheduler.end()
       }
     },
     begin() {
-      depth += 1;
+      depth += 1
     },
     end() {
       if (depth === 0) {
-        throw new Error("[prosemirror-inspector] Cannot end a signal batch that was not started.");
+        throw new Error('[prosemirror-inspector] Cannot end a signal batch that was not started.')
       }
-      depth -= 1;
-      publish();
+      depth -= 1
+      publish()
     },
     schedule(effect) {
-      pending.add(effect);
-      if (!deferred) publish();
+      pending.add(effect)
+      if (!deferred) publish()
     },
     deferToMicrotask() {
-      if (deferred) return;
-      deferred = true;
+      if (deferred) return
+      deferred = true
       queueMicrotask(() => {
-        deferred = false;
-        publish();
-      });
-    },
-  };
-  return scheduler;
+        deferred = false
+        publish()
+      })
+    }
+  }
+  return scheduler
 }
 
 /**
@@ -122,31 +122,29 @@ export function createSignalScheduler(): SignalScheduler {
  * signal several times within one batch still wakes its subscribers only once with the final value.
  */
 export function createStoreSignal<T>(initialValue: T, scheduler: SignalScheduler): StoreSignal<T> {
-  let value = initialValue;
-  const listeners = new Set<SignalListener>();
+  let value = initialValue
+  const listeners = new Set<SignalListener>()
 
   const notify = (): void => {
     for (const listener of Array.from(listeners)) {
       try {
-        listener();
+        listener()
       } catch (error) {
-        // Observers are independent: one integration must not prevent the remaining integrations
-        // from receiving the committed value or interrupt editor execution.
-        console.error("[prosemirror-inspector] Store subscriber failed", error);
+        reportInspectorFailure('Store subscriber failed', error)
       }
     }
-  };
+  }
 
-  const signal = (() => value) as StoreSignal<T>;
-  signal.get = () => value;
+  const signal = (() => value) as StoreSignal<T>
+  signal.get = () => value
   signal.set = (nextValue) => {
-    if (Object.is(value, nextValue)) return;
-    value = nextValue;
-    scheduler.schedule(notify);
-  };
+    if (Object.is(value, nextValue)) return
+    value = nextValue
+    scheduler.schedule(notify)
+  }
   signal.subscribe = (listener) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  };
-  return signal;
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+  return signal
 }

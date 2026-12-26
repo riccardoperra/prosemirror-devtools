@@ -38,20 +38,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build
-        run: pnpm build
-
-      - name: Test
-        run: pnpm test
-
-      - name: Check types and documentation
-        run: pnpm typecheck && pnpm docs:check
-
-      - name: Check style
-        run: pnpm lint && pnpm format:check
-
-      - name: Check package exports
-        run: pnpm --filter prosemirror-inspector run publint
+      - name: Verify the workspace
+        run: pnpm verify
 
       - name: Install browser
         run: pnpm exec playwright install --with-deps chromium
@@ -62,6 +50,9 @@ jobs:
       - name: Verify Chrome MCP bridge
         run: pnpm test:chrome-mcp
 
+      - name: Verify the inspector journeys
+        run: pnpm verify:inspector
+
       - name: Upload browser failures
         if: failure()
         uses: actions/upload-artifact@v7
@@ -70,4 +61,5 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            artifacts/inspector/
           if-no-files-found: ignore

@@ -1,32 +1,37 @@
-import type { Node as ProseMirrorNode } from "prosemirror-model";
-import { createMemo, For, Show, type JSX } from "solid-js";
+import type { Node as ProseMirrorNode } from 'prosemirror-model'
+import { createMemo, For, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../styles";
-import { Badge } from "../../ui/badge";
-import { diffDocuments } from "./document-diff";
+import { Badge } from '../../ui/badge'
+import * as ui from '../../ui/layout'
+import { diffDocuments } from './document-diff'
 
-const MARKERS = { same: " ", add: "+", del: "−", fold: " " } as const;
+import panelStyles from '../../panel.module.css'
+import rowStyles from '../../ui/rows.module.css'
+import surfaceStyles from '../../ui/surfaces.module.css'
+import changeStyles from './changes.module.css'
+
+const MARKERS = { same: ' ', add: '+', del: '−', fold: ' ' } as const
 
 /** What a dispatch changed in the document, as a folded JSON diff. */
 export function DocumentDiffView(props: {
-  before: ProseMirrorNode;
-  after: ProseMirrorNode;
+  before: ProseMirrorNode
+  after: ProseMirrorNode
 }): JSX.Element {
-  const diff = createMemo(() => diffDocuments(props.before, props.after));
+  const diff = createMemo(() => diffDocuments(props.before, props.after))
 
   return (
-    <section aria-label="Document changes" class={panelStyles.pmSection}>
-      <div class={panelStyles.pmDetailHeading}>
-        <span class={panelStyles.pmSectionTitle}>Document changes</span>
+    <section aria-label="Document changes" {...ui.group}>
+      <div {...ui.sectionHeading}>
+        <span {...ui.sectionTitle}>Document changes</span>
         <Show when={diff().range}>
           {(range) => (
-            <Badge tone="green">
+            <Badge tone="success">
               {range().from}–{range().oldTo} → {range().from}–{range().newTo}
             </Badge>
           )}
         </Show>
-        <span class={panelStyles.pmSpacer} />
-        <span class={panelStyles.pmMuted}>
+        <span class={surfaceStyles.pmSpacer} />
+        <span class={rowStyles.pmMuted}>
           size {props.before.content.size} → {props.after.content.size}
         </span>
       </div>
@@ -34,30 +39,30 @@ export function DocumentDiffView(props: {
         when={diff().lines.length > 0}
         fallback={<p class={panelStyles.pmSectionNote}>The document is unchanged.</p>}
       >
-        <div aria-label="Document diff" class={panelStyles.pmDiff} role="list">
+        <div aria-label="Document diff" class={changeStyles.pmDiff} role="list">
           <For each={diff().lines}>
             {(line) => (
               <div
-                class={panelStyles.pmDiffLine}
+                class={changeStyles.pmDiffLine}
                 data-kind={line.kind}
                 role="listitem"
-                style={{ "--pm-diff-depth": line.depth } as JSX.CSSProperties}
+                style={{ '--pm-diff-depth': line.depth } as JSX.CSSProperties}
                 title={line.full}
               >
-                <span aria-hidden="true" class={panelStyles.pmDiffMarker}>
+                <span aria-hidden="true" class={changeStyles.pmDiffMarker}>
                   {MARKERS[line.kind]}
                 </span>
-                <span class={panelStyles.pmDiffText}>
-                  <Show when={line.kind === "add" || line.kind === "del"}>
+                <span class={changeStyles.pmDiffText}>
+                  <Show when={line.kind === 'add' || line.kind === 'del'}>
                     <span class={panelStyles.pmVisuallyHidden}>
-                      {line.kind === "add" ? "added " : "removed "}
+                      {line.kind === 'add' ? 'added ' : 'removed '}
                     </span>
                   </Show>
                   <Show when={line.highlight} fallback={line.text}>
                     {(highlight) => (
                       <>
                         {line.text.slice(0, highlight()[0])}
-                        <span class={panelStyles.pmDiffChange}>
+                        <span class={changeStyles.pmDiffChange}>
                           {line.text.slice(highlight()[0], highlight()[1])}
                         </span>
                         {line.text.slice(highlight()[1])}
@@ -65,20 +70,20 @@ export function DocumentDiffView(props: {
                     )}
                   </Show>
                   <Show when={line.note}>
-                    {(note) => <span class={panelStyles.pmDiffNote}> {note()}</span>}
+                    {(note) => <span class={changeStyles.pmDiffNote}> {note()}</span>}
                   </Show>
                 </span>
               </div>
             )}
           </For>
           <Show when={diff().truncated}>
-            <div class={panelStyles.pmDiffLine} data-kind="fold" role="listitem">
-              <span aria-hidden="true" class={panelStyles.pmDiffMarker} />
-              <span class={panelStyles.pmDiffText}>⋯ diff truncated</span>
+            <div class={changeStyles.pmDiffLine} data-kind="fold" role="listitem">
+              <span aria-hidden="true" class={changeStyles.pmDiffMarker} />
+              <span class={changeStyles.pmDiffText}>⋯ diff truncated</span>
             </div>
           </Show>
         </div>
       </Show>
     </section>
-  );
+  )
 }

@@ -1,30 +1,33 @@
-import type { JSX } from "solid-js";
+import type { JSX } from 'solid-js'
 
-import { cx, panelStyles } from "../styles";
+import { usePanelAppearance } from '../panel-provider'
+import type { ProseMirrorDevtoolsPanelStyle } from '../panel.types'
+import { cx } from '../styles'
 
-import { usePanelAppearance } from "../panel-provider";
-import type { ProseMirrorDevtoolsPanelStyle } from "../panel.types";
+import panelStyles from '../panel.module.css'
 
 export interface PanelFrameProps {
-  className: string | undefined;
-  embedded: boolean;
-  style: ProseMirrorDevtoolsPanelStyle | undefined;
-  children: JSX.Element;
+  class: string | undefined
+  embedded: boolean
+  style: ProseMirrorDevtoolsPanelStyle | undefined
+  children: JSX.Element
 }
 
 export function PanelFrame(props: PanelFrameProps): JSX.Element {
-  const appearance = usePanelAppearance();
+  const appearance = usePanelAppearance()
 
   return (
     <section
       aria-label="ProseMirror Inspector"
-      class={cx(panelStyles.pmDevtools, props.className)}
+      class={cx(panelStyles.pmDevtools, props.class)}
+      data-prosemirror-ui=""
+      data-cui-theme={appearance.resolvedTheme()}
       data-density={appearance.density()}
-      data-embedded={props.embedded ? "true" : undefined}
+      data-embedded={props.embedded ? 'true' : undefined}
       data-theme={appearance.resolvedTheme()}
       style={props.style}
     >
       {props.children}
     </section>
-  );
+  )
 }

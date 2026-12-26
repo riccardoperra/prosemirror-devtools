@@ -1,16 +1,17 @@
-import { defineConfig, mergeConfig } from "vite";
-import react from "@vitejs/plugin-react";
-import { showcaseConfig } from "../vite-showcase.ts";
+import react from '@vitejs/plugin-react'
+import { defineConfig, mergeConfig } from 'vite'
+
+import { showcaseConfig } from '../vite-showcase.ts'
 
 export default mergeConfig(
   defineConfig({
     plugins: [react()],
     resolve: {
-      dedupe: ["react", "react-dom"],
+      dedupe: ['react', 'react-dom']
     },
     server: {
-      port: 4174,
-    },
+      port: 4174
+    }
   }),
-  showcaseConfig(["react"]),
-);
+  showcaseConfig(['react'])
+)

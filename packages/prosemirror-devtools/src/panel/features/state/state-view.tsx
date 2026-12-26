@@ -1,107 +1,108 @@
-import { readInstanceState } from "../../store/instance-state";
-import { createMemo, createSignal, Match, Show, Switch, type JSX } from "solid-js";
+import { createMemo, createSignal, Match, Show, Switch, type JSX } from 'solid-js'
 
-import { panelStyles } from "../../styles";
-import { ViewSwitch } from "../../ui/view-switch";
+import { inspectState } from '../../../core/serialize'
+import type { RegisteredProseMirrorInstance } from '../../../core/types'
+import { countLabel } from '../../formatters'
+import { JsonTree } from '../../json-tree'
+import { useOptionalPanelContext } from '../../panel-provider'
+import { readInstanceState } from '../../store/instance-state'
+import { Badge } from '../../ui/badge'
+import { action } from '../../ui/controls'
+import * as ui from '../../ui/layout'
+import { ResizableSplit } from '../../ui/resizable-split'
+import { ViewSwitch } from '../../ui/view-switch'
+import { useNodeHoverOutline } from '../inspector/use-node-hover-outline'
+import { DocumentBoxes } from './document-boxes'
+import { DocumentTree, getDocumentNodeRange } from './document-tree'
+import { RenderedDomView } from './rendered-dom-view'
+import { useDocumentSelection } from './use-document-selection'
 
-import { inspectState } from "../../../core/serialize";
-import type { RegisteredProseMirrorInstance } from "../../../core/types";
-import { JsonTree } from "../../json-tree";
-import { Badge } from "../../ui/badge";
-import { ResizableSplit } from "../../ui/resizable-split";
-import { DocumentBoxes } from "./document-boxes";
-import { DocumentTree, getDocumentNodeRange } from "./document-tree";
-import { RenderedDomView } from "./rendered-dom-view";
-import { useDocumentSelection } from "./use-document-selection";
-import { useNodeHoverOutline } from "../inspector/use-node-hover-outline";
-import { useOptionalPanelContext } from "../../panel-provider";
+import documentStyles from './document.module.css'
 
-type DocumentView = "structure" | "boxes" | "json" | "dom";
+type DocumentView = 'structure' | 'boxes' | 'json' | 'dom'
 
 type DocumentViewDefinition = Readonly<{
-  id: DocumentView;
-  label: string;
-  ariaLabel: string;
-}>;
+  id: DocumentView
+  label: string
+  ariaLabel: string
+}>
 
 const DOCUMENT_VIEWS: readonly DocumentViewDefinition[] = [
-  { id: "boxes", label: "Boxes", ariaLabel: "Show document as nested boxes" },
-  { id: "structure", label: "Structure", ariaLabel: "Show document structure" },
-  { id: "json", label: "JSON", ariaLabel: "Show document JSON" },
-  { id: "dom", label: "DOM", ariaLabel: "Show document DOM" },
-];
+  { id: 'boxes', label: 'Boxes', ariaLabel: 'Show document as nested boxes' },
+  { id: 'structure', label: 'Structure', ariaLabel: 'Show document structure' },
+  { id: 'json', label: 'JSON', ariaLabel: 'Show document JSON' },
+  { id: 'dom', label: 'DOM', ariaLabel: 'Show document DOM' }
+]
 
 export interface StateViewProps {
-  instance: RegisteredProseMirrorInstance;
+  instance: RegisteredProseMirrorInstance
 }
 
 export function StateView(props: StateViewProps): JSX.Element {
-  const state = createMemo(() => readInstanceState(props.instance));
-  const inspection = createMemo(() => inspectState(state()));
-  const [documentView, setDocumentView] = createSignal<DocumentView>("boxes");
+  const state = createMemo(() => readInstanceState(props.instance))
+  const inspection = createMemo(() => inspectState(state()))
+  const [documentView, setDocumentView] = createSignal<DocumentView>('boxes')
   const { selected, select, selectNode, reveal } = useDocumentSelection(
     () => props.instance.view,
-    state,
-  );
-  const outlineNode = useNodeHoverOutline(() => props.instance.view, state);
+    state
+  )
+  const outlineNode = useNodeHoverOutline(() => props.instance.view, state)
   const selectAt = (pos: number, isRoot: boolean): void => {
-    const doc = state().doc;
-    const node = isRoot ? doc : doc.nodeAt(pos);
-    if (node) select(node, isRoot ? 0 : pos);
-  };
+    const doc = state().doc
+    const node = isRoot ? doc : doc.nodeAt(pos)
+    if (node) select(node, isRoot ? 0 : pos)
+  }
   const selectedRange = createMemo(() => {
-    const current = selected();
-    return getDocumentNodeRange(current.node, current.pos, current.isRoot);
-  });
+    const current = selected()
+    return getDocumentNodeRange(current.node, current.pos, current.isRoot)
+  })
   const selectionRange = createMemo(() => ({
     empty: state().selection.empty,
     from: state().selection.from,
-    to: state().selection.to,
-  }));
-  const selectedNode = createMemo(() => selected().node);
-  const selectedNodeJson = createMemo(() => selectedNode().toJSON());
+    to: state().selection.to
+  }))
+  const selectedNode = createMemo(() => selected().node)
+  const selectedNodeJson = createMemo(() => selectedNode().toJSON())
   const selectionJson = createMemo(() => ({
     selection: inspection().selection,
     activeMarks: inspection().activeMarks,
-    storedMarks: inspection().storedMarks,
-  }));
-  const panelContext = useOptionalPanelContext();
-  const context = panelContext?.inspection;
-  const navigation = panelContext?.navigation;
+    storedMarks: inspection().storedMarks
+  }))
+  const panelContext = useOptionalPanelContext()
+  const context = panelContext?.inspection
+  const navigation = panelContext?.navigation
 
   return (
     <ResizableSplit label="Document width">
-      <div class={panelStyles.pmPane}>
-        <div class={panelStyles.pmPaneHeader}>
-          <span class={panelStyles.pmPaneTitle}>Document</span>
-          <span class={panelStyles.pmSpacer} />
+      <div {...ui.pane}>
+        <div {...ui.panelHeading}>
           <ViewSwitch
             label="Document view"
             onChange={setDocumentView}
             options={DOCUMENT_VIEWS.map((view) => ({
               value: view.id,
               label: view.label,
-              ariaLabel: view.ariaLabel,
+              ariaLabel: view.ariaLabel
             }))}
             value={documentView()}
           />
-          <Badge>{state().doc.childCount} roots</Badge>
         </div>
-        <div class={panelStyles.pmInspectorStats}>
-          <Badge>{inspection().stats.nodeSize} node size</Badge>
-          <Badge>{inspection().stats.textSize} chars</Badge>
-          <Badge tone={state().selection.empty ? undefined : "blue"}>
+        <div {...ui.metrics}>
+          <span>{countLabel(state().doc.childCount, 'top-level node')}</span>
+          <span>{inspection().stats.nodeSize} node size</span>
+          <span>{countLabel(inspection().stats.textSize, 'char')}</span>
+          <Badge tone={state().selection.empty ? undefined : 'info'}>
             {state().selection.from}–{state().selection.to}
           </Badge>
         </div>
         <Show when={context?.position() && context.position()?.doc !== state().doc}>
-          <p role="status" class={panelStyles.pmPerformanceNote}>
+          <p role="status" {...ui.note}>
             The selected position belongs to an earlier document. Showing the root. No position
             mapping was assumed.
           </p>
         </Show>
         <Switch>
-          <Match when={documentView() === "structure"}>
+          <Match when={documentView() === 'structure'}>
             <DocumentTree
               depth={0}
               node={state().doc}
@@ -115,7 +116,7 @@ export function StateView(props: StateViewProps): JSX.Element {
               selection={selectionRange()}
             />
           </Match>
-          <Match when={documentView() === "boxes"}>
+          <Match when={documentView() === 'boxes'}>
             <DocumentBoxes
               doc={state().doc}
               onHover={outlineNode}
@@ -125,7 +126,7 @@ export function StateView(props: StateViewProps): JSX.Element {
               selectedRoot={selected().isRoot}
             />
           </Match>
-          <Match when={documentView() === "dom"}>
+          <Match when={documentView() === 'dom'}>
             <RenderedDomView
               onHover={outlineNode}
               onSelect={selectAt}
@@ -135,39 +136,35 @@ export function StateView(props: StateViewProps): JSX.Element {
               view={props.instance.view}
             />
           </Match>
-          <Match when={documentView() === "json"}>
-            <div class={panelStyles.pmDocumentJson}>
+          <Match when={documentView() === 'json'}>
+            <div class={documentStyles.pmDocumentJson}>
               <JsonTree defaultExpandedDepth={3} value={inspection().doc} />
             </div>
           </Match>
         </Switch>
       </div>
-      <div class={panelStyles.pmPane}>
-        <div class={panelStyles.pmDetailBlock}>
-          <div class={panelStyles.pmDetailHeading}>
-            <span class={panelStyles.pmSectionTitle}>Selected node</span>
-            <Badge tone="blue">open {selectedRange().from}</Badge>
+      <div {...ui.pane}>
+        <div {...ui.group}>
+          <div {...ui.sectionHeading}>
+            <span {...ui.sectionTitle}>Selected node</span>
+            <Badge>open {selectedRange().from}</Badge>
             <Badge>close {selectedRange().to}</Badge>
             <Badge>{selected().node.nodeSize} size</Badge>
             <Show when={navigation}>
-              <button
-                type="button"
-                class={panelStyles.pmButton}
-                onClick={() => navigation?.selectPanel("schema")}
-              >
+              <button type="button" {...action} onClick={() => navigation?.selectPanel('schema')}>
                 Schema at selected node
               </button>
             </Show>
           </div>
           <JsonTree value={selectedNodeJson()} />
         </div>
-        <div class={panelStyles.pmDetailBlock}>
-          <div class={panelStyles.pmDetailHeading}>
-            <span class={panelStyles.pmSectionTitle}>Selection & marks</span>
+        <div {...ui.group}>
+          <div {...ui.sectionHeading}>
+            <span {...ui.sectionTitle}>Selection & marks</span>
           </div>
           <JsonTree value={selectionJson()} />
         </div>
       </div>
     </ResizableSplit>
-  );
+  )
 }

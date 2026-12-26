@@ -1,16 +1,10 @@
-import type { JSX } from "solid-js";
+import { badgeStyleProps, type BadgeTone } from '@codeui/styles/badge'
+import type { JSX } from 'solid-js'
 
-import { panelStyles } from "../styles";
-
-export interface BadgeProps {
-  children: JSX.Element;
-  tone?: "green" | "yellow" | "red" | "blue" | undefined;
-}
-
-export function Badge(props: BadgeProps): JSX.Element {
+export function Badge(props: { children: JSX.Element; tone?: BadgeTone | undefined }): JSX.Element {
   return (
-    <span class={panelStyles.pmBadge} data-tone={props.tone}>
+    <span {...badgeStyleProps({ size: 'sm', tone: props.tone ?? 'neutral' })}>
       {props.children}
     </span>
-  );
+  )
 }
