@@ -1,0 +1,11 @@
+[
+  ".agents/skills/vercel-*/**",
+  "**/.angular/**",
+  "**/.vite/**",
+  "**/coverage/**",
+  "**/dist/**",
+  "**/pages-dist/**",
+  "artifacts/**",
+  "playwright-report/**",
+  "test-results/**"
+]

@@ -20,6 +20,7 @@ allowBuilds:
 
 catalog:
   '@changesets/cli': ^3.0.3
+  '@codeui/styles': 0.13.0
   '@floating-ui/dom': 1.8.0
   '@handlewithcare/react-prosemirror': 3.3.0
   '@tiptap/core': 3.31.4
@@ -62,9 +63,12 @@ catalog:
   chrome-devtools-mcp: 1.13.0
   d3-scale: ^4.0.3
   dayjs: ^1.11.23
+  eslint: 10.17.0
+  eslint-plugin-solid: 0.20.1
   jsdom: ^31.0.0
-  oxfmt: 0.78.0
-  oxlint: 1.93.0
+  oxfmt: 0.83.0
+  oxlint: 1.98.0
+  postcss: 8.5.32
   prosemirror-collab: 1.3.1
   prosemirror-commands: ^1.7.2
   prosemirror-history: ^1.5.1
