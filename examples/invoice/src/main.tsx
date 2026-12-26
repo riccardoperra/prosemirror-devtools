@@ -21,8 +21,6 @@ function tabStorage(): Storage | null {
 }
 
 const collabConfig = readCollabConfig(location.search, tabStorage())
-// Yjs stays out of the `?solo` path. The devtools shell, its panel styles, and its fonts load only
-// when diagnostics are on.
 const collab =
   collabConfig.mode === 'room'
     ? (await import('./collab/session')).createCollabSession(collabConfig, {
@@ -61,10 +59,11 @@ function dispose(): void {
   devtools?.dispose()
   collab?.dispose()
 }
-// Leaving removes this tab's awareness state, so its avatar disappears from the other tabs.
-window.addEventListener('pagehide', dispose, { once: true })
-// A page restored from the back/forward cache comes back with a closed session. Rejoin instead.
-window.addEventListener('pageshow', (event) => {
+
+function rejoinAfterBackForwardRestore(event: PageTransitionEvent): void {
   if (event.persisted) location.reload()
-})
+}
+
+window.addEventListener('pagehide', dispose, { once: true })
+window.addEventListener('pageshow', rejoinAfterBackForwardRestore)
 import.meta.hot?.dispose(dispose)

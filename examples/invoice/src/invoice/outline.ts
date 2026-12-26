@@ -28,11 +28,10 @@ interface BlockStats {
   readonly openCommentIds: readonly string[]
 }
 
-/** Typing changes one block, so every other block's stats are reused across documents. */
-const statsByBlock = new WeakMap<ProseMirrorNode, BlockStats>()
+const statsByUnchangedBlock = new WeakMap<ProseMirrorNode, BlockStats>()
 
 function blockStats(block: ProseMirrorNode): BlockStats {
-  const cached = statsByBlock.get(block)
+  const cached = statsByUnchangedBlock.get(block)
   if (cached) return cached
   let issues = 0
   const openCommentIds = new Set<string>()
@@ -46,7 +45,7 @@ function blockStats(block: ProseMirrorNode): BlockStats {
     return true
   })
   const stats = { issues, openCommentIds: [...openCommentIds] }
-  statsByBlock.set(block, stats)
+  statsByUnchangedBlock.set(block, stats)
   return stats
 }
 
@@ -79,6 +78,11 @@ const sectionRules: Readonly<Record<string, SectionRule>> = {
   heading: { label: (node) => node.textContent || 'Untitled heading', target: inside }
 }
 
+function ruleFor(node: ProseMirrorNode): SectionRule | undefined {
+  const name = node.type.name
+  return Object.hasOwn(sectionRules, name) ? sectionRules[name] : undefined
+}
+
 function pageLabel(page: ProseMirrorNode, index: number): string {
   const kind = String(page.attrs.kind)
   return `Page ${index + 1} · ${isPageKind(kind) ? pageKinds[kind].title : kind}`
@@ -100,16 +104,15 @@ function sumStats(
 function readPage(page: ProseMirrorNode, pagePos: number, pageIndex: number): OutlineEntry {
   const blocks: { node: ProseMirrorNode; pos: number }[] = []
   page.forEach((node, offset) => blocks.push({ node, pos: pagePos + 1 + offset }))
-  const listed = blocks.flatMap((block, index) =>
-    Object.hasOwn(sectionRules, block.node.type.name) ? [index] : []
-  )
-  const children = listed.map((blockIndex, order): OutlineEntry => {
-    const { node, pos } = blocks[blockIndex]!
-    const rule = sectionRules[node.type.name]!
+  const listed = blocks.flatMap((block, index) => {
+    const rule = ruleFor(block.node)
+    return rule ? [{ ...block, index, rule }] : []
+  })
+  const children = listed.map(({ node, pos, index: blockIndex, rule }, order): OutlineEntry => {
     const isHeading = node.type.name === 'heading'
-    const lastIndex = isHeading ? (listed[order + 1] ?? blocks.length) - 1 : blockIndex
+    const lastIndex = isHeading ? (listed[order + 1]?.index ?? blocks.length) - 1 : blockIndex
     const owned = blocks.slice(blockIndex, lastIndex + 1)
-    const last = owned.at(-1)!
+    const last = owned.at(-1) ?? { node, pos }
     return {
       id: `${pageIndex}.${blockIndex}`,
       label: rule.label(node),

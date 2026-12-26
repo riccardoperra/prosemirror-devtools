@@ -16,6 +16,7 @@ import {
   findSection,
   lineItemRows,
   nodeNames,
+  nodeType,
   pages,
   readLineItem,
   rowsInRange,
@@ -28,6 +29,7 @@ import type { OutlineEntry } from './outline'
 import { getFindState, setFindQuery } from './plugins/find'
 import { setSpotlight, type SpotlightRange } from './plugins/spotlight'
 import { setValidationDelay } from './plugins/validation'
+import { scrollToSpotlight, scrollUnfocusedSelectionIntoView } from './scroll'
 
 type Build = (state: EditorState) => Transaction | null
 
@@ -37,22 +39,9 @@ function run(editor: Editor, name: string, build: Build): boolean {
     if (!tr) return false
     const unfocused = !editor.view.hasFocus()
     editor.view.dispatch(tr)
-    if (tr.scrolledIntoView && unfocused) scrollToSelection(editor.view)
+    if (tr.scrolledIntoView && unfocused) scrollUnfocusedSelectionIntoView(editor.view)
     return true
   })
-}
-
-/**
- * ProseMirror scrolls to the DOM selection, which an unfocused editor does not have. Focusing it
- * instead would swallow ⌘⇧D, which TanStack Devtools ignores inside editable elements.
- */
-function scrollToSelection(view: EditorView): void {
-  const { selection } = view.state
-  const node = selection instanceof NodeSelection ? view.nodeDOM(selection.from) : null
-  const rect =
-    node instanceof HTMLElement ? node.getBoundingClientRect() : view.coordsAtPos(selection.head)
-  if (rect.top >= 80 && rect.bottom <= window.innerHeight - 24) return
-  window.scrollBy({ top: rect.top - window.innerHeight / 3 })
 }
 
 function selectedRows(state: EditorState) {
@@ -66,7 +55,7 @@ export function addLineItem(editor: Editor): boolean {
     )
     if (!container) return null
     const end = container.pos + container.node.nodeSize - 1
-    const row = state.schema.nodes[nodeNames.lineItem]!.create({
+    const row = nodeType(state.schema, nodeNames.lineItem).create({
       id: createLineItemId(),
       quantity: 1,
       unitPrice: cents(0),
@@ -97,9 +86,9 @@ export function deleteRows(editor: Editor, at?: number): boolean {
     const last = rows.at(-1)
     if (!first || !last) return null
     const container = state.doc.resolve(first.pos).parent
-    // Each lineItems section keeps a row, and one delete never merges two sections.
-    if (container !== state.doc.resolve(last.pos).parent) return null
-    if (rows.length >= container.childCount) return null
+    const spansTwoSections = container !== state.doc.resolve(last.pos).parent
+    const wouldEmptySection = rows.length >= container.childCount
+    if (spansTwoSections || wouldEmptySection) return null
     return state.tr.delete(first.pos, last.pos + last.node.nodeSize)
   })
 }
@@ -181,7 +170,7 @@ export function updateMeta(editor: Editor, attrs: Partial<Omit<InvoiceMeta, 'sta
 
 export function insertField(editor: Editor, key: FieldKey): boolean {
   return run(editor, 'Insert merge field', (state) => {
-    const field = state.schema.nodes[nodeNames.field]!.create({ key })
+    const field = nodeType(state.schema, nodeNames.field).create({ key })
     if (!state.selection.$from.parent.type.contentMatch.matchType(field.type)) return null
     return state.tr.replaceSelectionWith(field, false).scrollIntoView()
   })
@@ -222,9 +211,10 @@ export function selectAcrossPages(editor: Editor): boolean {
   return run(editor, 'Select across pages', (state) => {
     const rows = lineItemRows(state.doc)
     const pageOf = (pos: number) => state.doc.resolve(pos).index(0)
-    const boundary = rows.findIndex(
-      (row, index) => index > 0 && pageOf(row.pos) !== pageOf(rows[index - 1]!.pos)
-    )
+    const boundary = rows.findIndex((row, index) => {
+      const previous = rows[index - 1]
+      return previous !== undefined && pageOf(row.pos) !== pageOf(previous.pos)
+    })
     const before = rows[boundary - 1]
     const after = rows[boundary]
     if (boundary < 1 || !before || !after) return null
@@ -274,10 +264,12 @@ export function setSlowPlugin(editor: Editor, delayMs: number): boolean {
 export function insertPageBreak(editor: Editor): boolean {
   return run(editor, 'Insert page break', (state) => {
     const { $from } = state.selection
-    if ($from.depth < 2 || $from.index(1) === 0) return null
+    const sectionIsFirstOnPage = $from.index(1) === 0
+    if ($from.depth < 2 || sectionIsFirstOnPage) return null
     const splitAt = $from.before(2)
-    const continued = [{ type: state.schema.nodes[nodeNames.page]!, attrs: { kind: 'continued' } }]
-    // canSplit refuses isolating parents, but both halves are non-empty here, so the split is valid.
+    const continued = [
+      { type: nodeType(state.schema, nodeNames.page), attrs: { kind: 'continued' } }
+    ]
     return tagDomainEvent(state.tr.split(splitAt, 1, continued).scrollIntoView(), {
       label: 'Page break inserted',
       data: { page: $from.index(0) + 1 }
@@ -297,12 +289,14 @@ export function moveSectionToNextPage(editor: Editor): boolean {
     if (state.doc.nodeAt(pageEnd)) {
       tr.insert(pageEnd + 1, section)
     } else {
-      const pageType = state.schema.nodes[nodeNames.page]!
+      const pageType = nodeType(state.schema, nodeNames.page)
       tr.insert(pageEnd, pageType.create({ kind: 'continued' }, section))
     }
-    // Insertion happens after the source, so the source range is still valid here.
-    if (page.childCount === 1) tr.delete($from.before(1), pageEnd)
-    else tr.delete(sectionStart, sectionStart + section.nodeSize)
+    const [sourceFrom, sourceTo] =
+      page.childCount === 1
+        ? [$from.before(1), pageEnd]
+        : [sectionStart, sectionStart + section.nodeSize]
+    tr.delete(sourceFrom, sourceTo)
     return tagDomainEvent(tr.scrollIntoView(), {
       label: 'Section moved',
       data: { section: section.type.name, fromPage: $from.index(0) + 1 }
@@ -396,22 +390,6 @@ export function revealSelection(
   view.focus()
   scrollToSpotlight(view, spotlight)
   return true
-}
-
-function scrollToSpotlight(view: EditorView, spotlight: SpotlightRange): void {
-  const element = view.dom.querySelector(
-    spotlight.kind === 'node' ? '.is-spotlit' : '.spotlight-text'
-  )
-  if (!element) return
-  // Smooth scrolling across a 2,000-row invoice takes seconds, so far jumps skip to one screen away.
-  const distance = element.getBoundingClientRect().top
-  if (Math.abs(distance) > 2 * window.innerHeight) {
-    window.scrollBy(0, distance - Math.sign(distance) * window.innerHeight)
-  }
-  element.scrollIntoView({
-    behavior: 'smooth',
-    block: spotlight.kind === 'node' ? 'start' : 'center'
-  })
 }
 
 /** Lights up and scrolls to someone else's caret or selection, leaving this tab's selection alone. */

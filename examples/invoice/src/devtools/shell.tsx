@@ -5,7 +5,6 @@ import {
   installProseMirrorWebMCPBridge
 } from 'prosemirror-inspector/agent'
 import { createProseMirrorInspectionClient } from 'prosemirror-inspector/core'
-// The shell only loads when diagnostics are on, including the production Pages showcase.
 import { createProseMirrorDevtoolsPlugin } from 'prosemirror-inspector/react/production'
 
 import type { CollabSession } from '../collab/session'

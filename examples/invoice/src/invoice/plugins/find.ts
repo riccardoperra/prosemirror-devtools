@@ -16,8 +16,7 @@ export interface FindState {
   readonly decorations: DecorationSet
 }
 
-/** Inline atoms such as merge fields occupy one position, so a placeholder keeps string offsets equal to positions. */
-const atomPlaceholder = '￼'
+const atomPositionPlaceholder = '￼'
 
 function search(doc: ProseMirrorNode, query: string): FindState {
   if (!query) return { query, matches: [], decorations: DecorationSet.empty }
@@ -28,7 +27,7 @@ function search(doc: ProseMirrorNode, query: string): FindState {
       if (!node.isTextblock) return true
       let text = ''
       node.forEach((child) => {
-        text += child.isText ? child.text : atomPlaceholder.repeat(child.nodeSize)
+        text += child.isText ? child.text : atomPositionPlaceholder.repeat(child.nodeSize)
       })
       const haystack = text.toLocaleLowerCase()
       for (let index = haystack.indexOf(needle); index >= 0;) {
@@ -60,10 +59,10 @@ export const findPlugin = new Plugin<FindState>({
   key: findKey,
   state: {
     init: () => ({ query: '', matches: [], decorations: DecorationSet.empty }),
-    apply(tr, value, _oldState, newState) {
+    apply(tr, value) {
       const meta = tr.getMeta(findKey) as { query: string } | undefined
-      if (meta) return search(newState.doc, meta.query)
-      return tr.docChanged && value.query ? search(newState.doc, value.query) : value
+      if (meta) return search(tr.doc, meta.query)
+      return tr.docChanged && value.query ? search(tr.doc, value.query) : value
     }
   },
   props: {

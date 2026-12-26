@@ -51,7 +51,6 @@ function OutlineButton({
 }
 
 export function OutlinePanel({ editor }: { editor: Editor }) {
-  // Typing shifts positions but rarely what the outline shows, so it re-renders on its signature.
   const { activeId } = useEditorState({
     editor,
     selector: ({ editor: current }) => {
@@ -78,7 +77,7 @@ export function OutlinePanel({ editor }: { editor: Editor }) {
         <h2>Outline</h2>
       </summary>
       <nav aria-label="Document outline">
-        <ol>
+        <ol className="outline-pages">
           {outline.map((page) => (
             <li key={page.id}>
               <OutlineButton entry={page} activeId={activeId} onJump={onJump} />

@@ -1,0 +1,41 @@
+:root {
+  --background: #f6f6f6;
+  --surface: #ffffff;
+  --surface-subtle: #fafafa;
+  --text: #202020;
+  --text-secondary: #505050;
+  --muted: #707070;
+  --border: #e1e1e1;
+  --border-pressed: #d4d4d4;
+  --border-strong: #cccccc;
+  --active: #eeeeee;
+  --control-accent: #404040;
+  --focus: #2563eb;
+  --selection: #dbeafe;
+}
+
+.playground-extension {
+  --extension-background: #f6f6f5;
+  --extension-surface: #ffffff;
+  --extension-surface-subtle: #f0f0ef;
+  --extension-border: #dededc;
+  --extension-text: #242424;
+  --extension-muted: #6f6f6c;
+  --extension-accent: #6758d7;
+  --extension-accent-soft: #eceafd;
+  --extension-success: #168a68;
+  --extension-danger: #c44355;
+}
+
+.playground-extension[data-theme='dark'] {
+  --extension-background: #121212;
+  --extension-surface: #181818;
+  --extension-surface-subtle: #212121;
+  --extension-border: #303030;
+  --extension-text: #f0f0f0;
+  --extension-muted: #a8a8a8;
+  --extension-accent: #aea2f5;
+  --extension-accent-soft: #2e2a43;
+  --extension-success: #5bd1a5;
+  --extension-danger: #ff8393;
+}

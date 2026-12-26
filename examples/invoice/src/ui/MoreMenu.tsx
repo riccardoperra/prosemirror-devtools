@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 
 interface MoreMenuProps {
   readonly label: string
-  readonly children: (close: () => void) => ReactNode
+  readonly children: (menuId: string) => ReactNode
 }
 
 /** A native popover gives light dismiss and Escape for free; floating-ui only places it under the trigger. */
@@ -37,7 +37,6 @@ export function MoreMenu({ label, children }: MoreMenuProps) {
       stop?.()
     }
   }, [])
-  const close = () => menu.current?.hidePopover()
   return (
     <>
       <button ref={trigger} type="button" popoverTarget={id} aria-haspopup="menu">
@@ -45,7 +44,7 @@ export function MoreMenu({ label, children }: MoreMenuProps) {
         <span className="chevron" aria-hidden="true" />
       </button>
       <div ref={menu} id={id} popover="auto" role="menu" aria-label={label} className="menu">
-        {children(close)}
+        {children(id)}
       </div>
     </>
   )

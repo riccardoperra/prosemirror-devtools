@@ -28,9 +28,7 @@ const config = {
     </header>
     <section class="editor-workspace" aria-label="ProseMirror editor playground">
       <div class="plugin-bar">
-        <div class="plugin-list">
-          <span>plugins:</span><code>history · keymap · wordCount</code>
-        </div>
+        <div class="plugin-list"><span>plugins:</span><code>history, keymap, wordCount</code></div>
         <label class="plugin-toggle">
           <input v-model="latencyEnabled" type="checkbox" /> slow apply
         </label>

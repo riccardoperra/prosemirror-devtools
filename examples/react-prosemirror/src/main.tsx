@@ -11,8 +11,10 @@ import {
   installProseMirrorChromeBridge,
   installProseMirrorWebMCPBridge
 } from 'prosemirror-inspector/agent'
-import { createProseMirrorInspectionClient } from 'prosemirror-inspector/core'
-import { createProseMirrorDevtoolsStore } from 'prosemirror-inspector/core'
+import {
+  createProseMirrorDevtoolsStore,
+  createProseMirrorInspectionClient
+} from 'prosemirror-inspector/core'
 import { ProseMirrorDevtoolsPanel } from 'prosemirror-inspector/react'
 import {
   createReactProseMirrorDevtools,
@@ -24,7 +26,7 @@ import { schema as basicSchema } from 'prosemirror-schema-basic'
 import { addListNodes, splitListItem } from 'prosemirror-schema-list'
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state'
 import type { EditorView } from 'prosemirror-view'
-import { StrictMode, useCallback, useRef, useState, type RefObject } from 'react'
+import { StrictMode, useCallback, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import 'prosemirror-view/style/prosemirror.css'
@@ -76,10 +78,10 @@ function initialState(): EditorState {
 }
 
 function Connection({
-  recorder,
+  connect,
   getState
 }: {
-  recorder: RefObject<ReactProseMirrorDevtools | null>
+  connect: (connection: ReactProseMirrorDevtools) => () => void
   getState: () => EditorState
 }) {
   useEditorEffect(
@@ -93,13 +95,13 @@ function Connection({
         getState,
         performanceMarks: false
       })
-      recorder.current = connection
+      const disconnect = connect(connection)
       return () => {
-        if (recorder.current === connection) recorder.current = null
+        disconnect()
         connection.dispose()
       }
     },
-    [recorder, getState]
+    [connect, getState]
   )
   return null
 }
@@ -126,19 +128,28 @@ function ControlledEditor() {
   const model = useRef(state)
   const recorder = useRef<ReactProseMirrorDevtools | null>(null)
   const getState = useCallback(() => model.current, [])
+  const connect = useCallback((connection: ReactProseMirrorDevtools) => {
+    recorder.current = connection
+    return () => {
+      if (recorder.current === connection) recorder.current = null
+    }
+  }, [])
   const dispatchTransaction = useCallback(function (this: EditorView, transaction: Transaction) {
     const apply = () => {
       const next = this.state.applyTransaction(transaction).state
       model.current = next
       setState(next)
     }
-    if (recorder.current) recorder.current.record(transaction, apply)
-    else apply()
+    if (recorder.current) {
+      recorder.current.record(transaction, apply)
+    } else {
+      apply()
+    }
   }, [])
   return (
     <>
       <ProseMirror state={state} dispatchTransaction={dispatchTransaction}>
-        <Connection recorder={recorder} getState={getState} />
+        <Connection connect={connect} getState={getState} />
         <Toolbar state={state} />
         <div className="editor">
           <ProseMirrorDoc

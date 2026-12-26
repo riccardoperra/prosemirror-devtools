@@ -31,7 +31,7 @@ export function App() {
         <div className="plugin-bar">
           <div className="plugin-list">
             <span>plugins:</span>
-            <code>history · keymap · wordCount</code>
+            <code>history, keymap, wordCount</code>
           </div>
 
           <label className="plugin-toggle" title="Adds 6–8 ms to each transaction">

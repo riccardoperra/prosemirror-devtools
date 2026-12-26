@@ -2,10 +2,16 @@ import { createDiagnosticDemoPlugin } from '@prosemirror-devtools/demo-kit/diagn
 import { collab, receiveTransaction, sendableSteps } from 'prosemirror-collab'
 import { baseKeymap } from 'prosemirror-commands'
 import { history, redo, undo } from 'prosemirror-history'
-import { createProseMirrorDevtoolsSession } from 'prosemirror-inspector/core'
+import {
+  createProseMirrorDevtoolsSession,
+  type ProseMirrorDevtoolsSession
+} from 'prosemirror-inspector/core'
 import { createCollabInspector } from 'prosemirror-inspector/inspectors/collab'
 import { createHistoryInspector } from 'prosemirror-inspector/inspectors/history'
-import { createTransportObserver } from 'prosemirror-inspector/inspectors/transport'
+import {
+  createTransportObserver,
+  type TransportObserver
+} from 'prosemirror-inspector/inspectors/transport'
 import { keymap } from 'prosemirror-keymap'
 import { schema } from 'prosemirror-schema-basic'
 import { EditorState } from 'prosemirror-state'
@@ -20,6 +26,60 @@ import {
   type FixtureOptions,
   type Peer
 } from './types'
+
+type OfficialPeer = {
+  readonly transport: TransportObserver | undefined
+  readonly view: EditorView
+  readonly session: ProseMirrorDevtoolsSession | null
+}
+
+function traced(
+  session: ProseMirrorDevtoolsSession | null,
+  label: string,
+  run: () => boolean
+): void {
+  if (session?.diagnostics) {
+    session.diagnostics.traceCommand(label, run)
+  } else {
+    run()
+  }
+}
+
+function receiveBatch(
+  client: OfficialPeer,
+  delivery: {
+    readonly batch: NonNullable<ReturnType<typeof sendableSteps>>
+    readonly messageId: string
+    readonly fromVersion: number
+    readonly confirmedVersion: number
+    readonly own: boolean
+  }
+): void {
+  const { batch, messageId } = delivery
+  client.transport?.observe({
+    kind: 'receive',
+    messageId,
+    payload: { kind: 'steps', version: delivery.fromVersion, count: batch.steps.length },
+    dispatch: { kind: 'unknown' }
+  })
+  traced(client.session, `Collab: ${delivery.own ? 'Confirm' : 'Receive'} ${messageId}`, () => {
+    client.view.dispatch(
+      receiveTransaction(
+        client.view.state,
+        batch.steps,
+        batch.steps.map(() => batch.clientID)
+      )
+    )
+    return true
+  })
+  if (delivery.own)
+    client.transport?.observe({
+      kind: 'acknowledge',
+      messageId,
+      confirmedVersion: delivery.confirmedVersion,
+      dispatch: { kind: 'unknown' }
+    })
+}
 
 export function mountOfficial({
   containers,
@@ -37,11 +97,11 @@ export function mountOfficial({
     null,
     schema.node('paragraph', null, schema.text('Shared document.'))
   )
-  const createPeer = (peer: Peer) => {
+  const createPeer = (peer: Peer): OfficialPeer => {
     const transport = devtoolsEnabled ? createTransportObserver() : undefined
     const plugin = collab({ clientID: peer })
     const undoPlugin = history()
-    const session = devtoolsEnabled
+    const session = transport
       ? createProseMirrorDevtoolsSession({
           id: `official-${peer}`,
           label: `Official collab ${peer}`,
@@ -50,7 +110,7 @@ export function mountOfficial({
           performanceMarks: false,
           captureProfile: 'bounded',
           inspectors: [
-            createCollabInspector({ plugin, ...(transport ? { transport } : {}) }),
+            createCollabInspector({ plugin, transport }),
             createHistoryInspector({ plugin: undoPlugin }),
             textImpactInspector
           ]
@@ -113,35 +173,13 @@ export function mountOfficial({
         const fromVersion = version
         version += batch.steps.length
         for (const recipient of peers) {
-          const client = clients[recipient]
-          client.transport?.observe({
-            kind: 'receive',
+          receiveBatch(clients[recipient], {
+            batch,
             messageId,
-            payload: { kind: 'steps', version: fromVersion, count: batch.steps.length },
-            dispatch: { kind: 'unknown' }
+            fromVersion,
+            confirmedVersion: version,
+            own: recipient === peer
           })
-          const receive = () => {
-            client.view.dispatch(
-              receiveTransaction(
-                client.view.state,
-                batch.steps,
-                batch.steps.map(() => batch.clientID)
-              )
-            )
-            return true
-          }
-          const diagnostics = client.session?.diagnostics
-          if (diagnostics) {
-            const action = recipient === peer ? 'Confirm' : 'Receive'
-            diagnostics.traceCommand(`Collab: ${action} ${messageId}`, receive)
-          } else receive()
-          if (recipient === peer)
-            client.transport?.observe({
-              kind: 'acknowledge',
-              messageId,
-              confirmedVersion: version,
-              dispatch: { kind: 'unknown' }
-            })
         }
       }
       changed()
@@ -163,12 +201,14 @@ export function mountOfficial({
         view.dispatch(transaction)
         return true
       }
-      if (session?.diagnostics) session.diagnostics.traceCommand(commandLabels[command], run)
-      else run()
+      traced(session, commandLabels[command], run)
     },
     setPaused(peer, paused) {
-      if (paused) clients[peer].session?.pauseCapture()
-      else clients[peer].session?.resumeCapture()
+      if (paused) {
+        clients[peer].session?.pauseCapture()
+      } else {
+        clients[peer].session?.resumeCapture()
+      }
     },
     status: () => `Confirmed version ${version}. Waiting to send · ${pending.size} of 2 peers.`,
     dispose() {

@@ -3,7 +3,8 @@ import { useState } from 'react'
 
 import { useCollab } from '../collab/context'
 import { useDevtools } from '../devtools/context'
-import { panelSections, scenarios } from '../scenarios'
+import { panelSections } from '../scenario'
+import { scenarios } from '../scenarios'
 import { LoadLab } from './LoadLab'
 import { OutlinePanel } from './OutlinePanel'
 

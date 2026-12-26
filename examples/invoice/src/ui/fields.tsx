@@ -1,11 +1,9 @@
 import { useState } from 'react'
 
-/**
- * Node views rerender after the transaction, so a controlled input bound straight to node attrs
- * would lose partial input such as "12." and move the caret. Keep a local draft and replace it
- * only when the document value changes to something the draft does not already represent.
- */
-function useDraft(external: string, represents: (draft: string) => boolean) {
+function useDraftKeptThroughNodeViewRerenders(
+  external: string,
+  represents: (draft: string) => boolean
+) {
   const [draft, setDraft] = useState(external)
   const [seen, setSeen] = useState(external)
   if (external !== seen) {
@@ -20,8 +18,7 @@ interface NumberFieldProps {
   readonly value: number
   readonly disabled: boolean
   readonly onCommit: (value: number) => void
-  /** Stored units per displayed unit, e.g. 100 for cents shown as currency. */
-  readonly scale?: number
+  readonly storedUnitsPerDisplayedUnit?: number
   readonly step?: number
   readonly min?: number
   readonly max?: number
@@ -33,7 +30,7 @@ export function NumberField({
   value,
   disabled,
   onCommit,
-  scale = 1,
+  storedUnitsPerDisplayedUnit: scale = 1,
   step = 1,
   min,
   max,
@@ -46,7 +43,10 @@ export function NumberField({
     return scale === 1 ? parsed : Math.round(parsed * scale)
   }
   const shown = scale === 1 ? String(value) : (value / scale).toFixed(Math.log10(scale))
-  const [draft, setDraft] = useDraft(shown, (current) => toStored(current) === value)
+  const [draft, setDraft] = useDraftKeptThroughNodeViewRerenders(
+    shown,
+    (current) => toStored(current) === value
+  )
   return (
     <input
       type="number"
@@ -75,7 +75,10 @@ interface TextFieldProps {
 }
 
 export function TextField({ label, value, disabled, onCommit, type = 'text' }: TextFieldProps) {
-  const [draft, setDraft] = useDraft(value, (current) => current === value)
+  const [draft, setDraft] = useDraftKeptThroughNodeViewRerenders(
+    value,
+    (current) => current === value
+  )
   return (
     <input
       type={type}

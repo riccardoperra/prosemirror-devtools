@@ -1,51 +1,4 @@
-:root {
-  --canvas: #f7f7f5;
-  --surface: #ffffff;
-  --surface-subtle: #f4f4f2;
-  --hover: rgb(55 53 47 / 0.05);
-  --pressed: rgb(55 53 47 / 0.09);
-  --text: #2f2e2b;
-  --text-muted: #73726e;
-  --text-faint: #a5a49f;
-  --hairline: rgb(55 53 47 / 0.09);
-  --hairline-strong: rgb(55 53 47 / 0.16);
-  --accent: #2383e2;
-  --accent-soft: rgb(35 131 226 / 0.07);
-  --accent-ring: rgb(35 131 226 / 0.35);
-  --danger: #d44c47;
-  --highlight: #fbf3db;
-  --highlight-strong: #e9c46a;
-
-  /* One row per status: badges and status actions read the same pair. */
-  --status-draft-fg: #73726e;
-  --status-draft-bg: rgb(55 53 47 / 0.06);
-  --status-sent-fg: #1f6fc1;
-  --status-sent-bg: rgb(35 131 226 / 0.1);
-  --status-paid-fg: #2f7a52;
-  --status-paid-bg: rgb(68 131 97 / 0.12);
-  --status-void-fg: #c4403b;
-  --status-void-bg: rgb(212 76 71 / 0.1);
-
-  --shadow-sheet: 0 1px 2px rgb(15 15 15 / 0.04), 0 8px 24px rgb(15 15 15 / 0.06);
-  --shadow-card: 0 1px 2px rgb(15 15 15 / 0.05);
-  --shadow-popover:
-    0 0 0 1px rgb(15 15 15 / 0.05), 0 4px 8px rgb(15 15 15 / 0.06), 0 12px 28px rgb(15 15 15 / 0.1);
-  --font:
-    'Inter', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial,
-    sans-serif;
-  --radius-sheet: 4px;
-  --radius-sm: 6px;
-  --radius: 8px;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --press-duration: 140ms;
-  --hover-duration: 120ms;
-  --popover-duration: 160ms;
-  --sheet-width: 794px;
-  --sheet-height: 1123px;
-  --sheet-padding: 64px;
-  --topbar-height: 52px;
-  --row-columns: minmax(0, 1fr) 44px 84px 48px 64px 100px 24px;
-}
+@import './tokens.css';
 
 body {
   margin: 0;
@@ -88,7 +41,6 @@ body {
     border: none;
     border-radius: var(--radius-sm);
     background: transparent;
-    cursor: pointer;
     white-space: nowrap;
     transition:
       background-color var(--hover-duration) ease,
@@ -101,7 +53,6 @@ body {
 
   button:disabled {
     color: var(--text-faint);
-    cursor: default;
   }
 
   button:focus-visible,
@@ -123,11 +74,9 @@ body {
     border: none;
     border-radius: var(--radius-sm);
     background: var(--hover);
-    cursor: pointer;
   }
 
   summary {
-    cursor: pointer;
     list-style: none;
   }
 
@@ -199,7 +148,7 @@ body {
     gap: 16px;
     height: var(--topbar-height);
     padding: 0 20px;
-    background: rgb(247 247 245 / 0.86);
+    background: var(--canvas-translucent);
     backdrop-filter: blur(10px);
     box-shadow: 0 1px 0 var(--hairline);
     font-size: 13px;
@@ -268,7 +217,7 @@ body {
     border-radius: 50%;
     background: var(--peer-color);
     box-shadow: 0 0 0 2px var(--canvas);
-    color: #fff;
+    color: var(--text-on-color);
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -278,10 +227,6 @@ body {
     box-shadow:
       0 0 0 2px var(--canvas),
       0 0 0 3.5px var(--peer-color);
-  }
-
-  .presence-avatar > button[aria-disabled] {
-    cursor: default;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -345,7 +290,7 @@ body {
   }
 
   .presence-tip > span {
-    color: rgb(255 255 255 / 0.72);
+    color: var(--text-on-dark-muted);
   }
 
   :is(.presence-avatar, .presence-info):hover > .presence-tip {
@@ -420,7 +365,7 @@ body {
 
   @media (hover: hover) and (pointer: fine) {
     .primary-action:hover:not(:disabled) {
-      background: #45443f;
+      background: var(--primary-hover);
     }
   }
 
@@ -560,7 +505,7 @@ body {
   }
 
   .invoice-document ::selection {
-    background: rgb(35 131 226 / 0.2);
+    background: var(--selection);
   }
 
   /* Pages are explicit nodes. Header and footer are computed by the node view, never stored. */
@@ -856,8 +801,8 @@ body {
 
   .spotlight-text {
     border-radius: 2px;
-    background: rgb(35 131 226 / 0.16);
-    box-shadow: 0 0 0 2px rgb(35 131 226 / 0.16);
+    background: var(--spotlight);
+    box-shadow: 0 0 0 2px var(--spotlight);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -983,7 +928,7 @@ body {
     left: -1px;
     padding: 1px 5px;
     border-radius: 4px 4px 4px 0;
-    color: #fff;
+    color: var(--text-on-color);
     font-size: 11px;
     font-style: normal;
     font-weight: 600;
@@ -993,7 +938,7 @@ body {
   }
 
   mark.comment {
-    background: rgb(233 196 106 / 0.24);
+    background: var(--comment-highlight);
     border-bottom: 2px solid var(--highlight-strong);
     color: inherit;
   }
@@ -1157,7 +1102,7 @@ body {
     text-align: left;
   }
 
-  .outline ol > li > .outline-entry {
+  .outline-pages > li > .outline-entry {
     color: var(--text);
     font-weight: 500;
   }
@@ -1195,7 +1140,7 @@ body {
 
   .outline-badge.is-comment {
     background: var(--highlight);
-    color: #8a6d1f;
+    color: var(--comment-text);
   }
 
   /* Scenarios */
@@ -1580,7 +1525,7 @@ body {
     .row-handle,
     .row-delete,
     .row-issues {
-      display: none !important;
+      display: none;
     }
 
     .workspace {
@@ -1599,9 +1544,12 @@ body {
       break-after: page;
     }
 
-    .node-lineItem > .line-item {
-      background: none !important;
-      box-shadow: none !important;
+    .node-lineItem > .line-item,
+    .node-lineItem.is-active > .line-item,
+    .node-lineItem.is-invalid > .line-item,
+    .node-lineItem.ProseMirror-selectednode > .line-item {
+      background: none;
+      box-shadow: none;
       break-inside: avoid;
     }
 

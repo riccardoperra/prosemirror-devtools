@@ -15,16 +15,14 @@ import { peerRange, peerSpotlight, peerStatus } from '../collab/presence'
 import type { CollabPeer, CollabSession } from '../collab/session'
 import { revealPeer } from '../invoice/commands'
 
-/** Matches the avatar exit transition in style.css. */
-const exitMs = 160
+const avatarExitTransitionMs = 160
 
 interface Departed {
   readonly peer: CollabPeer
   readonly index: number
 }
 
-/** Keeps a leaving avatar mounted for its exit transition, in the slot it held. */
-function useWithDeparted(peers: readonly CollabPeer[]) {
+function useRowsWithLeavingAvatars(peers: readonly CollabPeer[]) {
   const [departed, setDeparted] = useState<readonly Departed[]>([])
   const previous = useRef(peers)
   useEffect(() => {
@@ -35,11 +33,9 @@ function useWithDeparted(peers: readonly CollabPeer[]) {
     previous.current = peers
     if (gone.length === 0) return
     setDeparted((current) => [...current, ...gone])
-    // No cleanup: a later presence change must not cancel this removal.
-    setTimeout(
-      () => setDeparted((current) => current.filter((entry) => !gone.includes(entry))),
-      exitMs
-    )
+    const removeAfterExitTransition = () =>
+      setDeparted((current) => current.filter((entry) => !gone.includes(entry)))
+    setTimeout(removeAfterExitTransition, avatarExitTransitionMs)
   }, [peers])
   const rows = peers.map((peer) => ({ peer, leaving: false }))
   for (const { peer, index } of departed) {
@@ -47,6 +43,10 @@ function useWithDeparted(peers: readonly CollabPeer[]) {
     rows.splice(Math.min(index, rows.length), 0, { peer, leaving: true })
   }
   return rows
+}
+
+function useRerenderOnDocumentChange(editor: Editor): void {
+  useEditorState({ editor, selector: ({ editor: current }) => current.state.doc })
 }
 
 function initials(name: string): string {
@@ -67,7 +67,6 @@ function Tip({ id, children }: { id: string; children: ReactNode }) {
 
 function Avatar({ editor, peer, leaving }: { editor: Editor; peer: CollabPeer; leaving: boolean }) {
   const tipId = useId()
-  // Positions move with every edit, so the status re-reads the current state on each render.
   const status = peerStatus(editor.state, peer)
   const range = peer.self ? null : peerRange(editor.state, peer)
   const spotlight = range ? peerSpotlight(editor.state, range) : null
@@ -100,9 +99,8 @@ function Avatar({ editor, peer, leaving }: { editor: Editor; peer: CollabPeer; l
 /** Everyone in the room as avatars, an invite for the next free user, and the local-only caveat. */
 export function PresenceBar({ editor, collab }: { editor: Editor; collab: CollabSession }) {
   const snapshot = useSyncExternalStore(collab.subscribe, collab.getSnapshot)
-  // Remote carets are mapped through the document, so statuses follow edits too.
-  useEditorState({ editor, selector: ({ editor: current }) => current.state.doc })
-  const rows = useWithDeparted(snapshot.peers)
+  useRerenderOnDocumentChange(editor)
+  const rows = useRowsWithLeavingAvatars(snapshot.peers)
   const infoId = useId()
   const next = nextFreeUser(snapshot.peers.map((peer) => peer.name))
   const count = snapshot.peers.length

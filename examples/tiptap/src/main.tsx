@@ -1,12 +1,14 @@
-import { Node } from '@tiptap/core'
+import { Node, type Extensions } from '@tiptap/core'
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import {
   installProseMirrorChromeBridge,
   installProseMirrorWebMCPBridge
 } from 'prosemirror-inspector/agent'
-import { createProseMirrorInspectionClient } from 'prosemirror-inspector/core'
-import { createProseMirrorDevtoolsStore } from 'prosemirror-inspector/core'
+import {
+  createProseMirrorDevtoolsStore,
+  createProseMirrorInspectionClient
+} from 'prosemirror-inspector/core'
 import { createHistoryInspector } from 'prosemirror-inspector/inspectors/history'
 import { ProseMirrorDevtoolsPanel } from 'prosemirror-inspector/react'
 import { resumeTiptapDevtools, suspendTiptapDevtools } from 'prosemirror-inspector/tiptap'
@@ -45,23 +47,23 @@ const Callout = Node.create({
 })
 
 function NativeTiptap({ instrumentPlugins }: { instrumentPlugins: boolean }) {
-  const [extensions] = useState(() => [
-    StarterKit.configure({ trailingNode: false }),
-    Callout,
-    ...(devtoolsEnabled
-      ? [
-          createTiptapDevtools({
-            id: 'native-tiptap',
-            label: 'Tiptap list fixture',
-            store,
-            instrumentPlugins,
-            performanceMarks: false,
-            diagnostics: true,
-            inspectors: [createHistoryInspector()]
-          })
-        ]
-      : [])
-  ])
+  const [extensions] = useState(() => {
+    const list: Extensions = [StarterKit.configure({ trailingNode: false }), Callout]
+    if (devtoolsEnabled) {
+      list.push(
+        createTiptapDevtools({
+          id: 'native-tiptap',
+          label: 'Tiptap list fixture',
+          store,
+          instrumentPlugins,
+          performanceMarks: false,
+          diagnostics: true,
+          inspectors: [createHistoryInspector()]
+        })
+      )
+    }
+    return list
+  })
   const editor = useEditor({
     extensions,
     content: fixture,
@@ -111,6 +113,13 @@ function NativeTiptap({ instrumentPlugins }: { instrumentPlugins: boolean }) {
   )
 }
 
+function coverageText(instrumentPlugins: boolean): string {
+  if (!devtoolsEnabled) return 'Diagnostics are disabled in this production build.'
+  return instrumentPlugins
+    ? 'Generated plugins are instrumented. Plugins added later with registerPlugin are outside hook coverage.'
+    : 'Only native dispatches are recorded. Plugin hooks are outside coverage.'
+}
+
 function App() {
   const [generation, setGeneration] = useState(0)
   const [instrumentPlugins, setInstrumentPlugins] = useState(true)
@@ -134,13 +143,7 @@ function App() {
           </select>
         </label>
       </div>
-      <p>
-        {devtoolsEnabled
-          ? instrumentPlugins
-            ? 'Generated plugins are instrumented. Plugins added later with registerPlugin are outside hook coverage.'
-            : 'Only native dispatches are recorded. Plugin hooks are outside coverage.'
-          : 'Diagnostics are disabled in this production build.'}
-      </p>
+      <p>{coverageText(instrumentPlugins)}</p>
       <NativeTiptap
         key={`${generation}-${instrumentPlugins}`}
         instrumentPlugins={instrumentPlugins}

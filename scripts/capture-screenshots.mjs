@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-// Serves pages-dist, checks that every example loads cleanly with the inspector open, and captures
-// the screenshots in site/screenshots/. Run `pnpm build:pages` first.
 import { spawn } from 'node:child_process'
 import { mkdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -15,27 +13,24 @@ const base = process.env.PAGES_SITE_BASE ?? '/prosemirror-devtools/'
 const port = Number(process.env.PORT ?? 4391)
 const origin = `http://127.0.0.1:${port}`
 const viewport = { width: 1440, height: 900 }
-// macOS Chromium scrolls on End instead of moving the caret.
 const lineEnd = process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End'
 
-/** Opens the panel the way a visitor would and resolves once it is on screen. */
 async function openInspector(page, example) {
   if (example.inspector === 'launcher') {
     await page.getByRole('button', { name: 'Open TanStack Devtools', exact: true }).click()
   }
   const panel = page.getByRole('tablist', { name: 'Inspector sections' }).first()
   await panel.waitFor({ state: 'visible', timeout: 15_000 })
+  await page.getByRole('tabpanel').first().waitFor({ state: 'visible' })
   return panel
 }
 
-/** Types into the first editor so the Timeline has transactions to show. */
 async function edit(page) {
   await page.locator('[contenteditable="true"]').first().click()
   await page.keyboard.press(lineEnd)
   await page.keyboard.type(' Inspected.', { delay: 20 })
 }
 
-/** Extra invoice views, each starting from a loaded invoice page. */
 const invoiceExtras = [
   {
     file: 'invoice-outline',
@@ -94,12 +89,12 @@ function startServer() {
     stdio: ['ignore', 'pipe', 'inherit']
   })
   return new Promise((resolve, reject) => {
+    server.once('error', reject)
     server.once('exit', (code) => reject(new Error(`The preview server exited with ${code}.`)))
     server.stdout.once('data', () => resolve(server))
   })
 }
 
-/** Loads one page and records every failed request and console error it produces. */
 async function load(browser, path) {
   const context = await browser.newContext({ viewport, deviceScaleFactor: 1 })
   const problems = []
@@ -113,27 +108,26 @@ async function load(browser, path) {
     })
   })
   const page = await context.newPage()
-  await page.goto(`${origin}${base}${path}`, { waitUntil: 'networkidle' })
+  await page.goto(`${origin}${base}${path}`, { waitUntil: 'load' })
   return { context, page, problems }
 }
 
 async function capture(page, file) {
   const path = `${outputDir}/${file}.jpg`
-  await page.waitForTimeout(400)
-  await page.screenshot({ path, type: 'jpeg', quality: 80 })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+  await page.screenshot({ path, type: 'jpeg', quality: 88, animations: 'disabled', caret: 'hide' })
   return { file: `${file}.jpg`, kb: Math.round(statSync(path).size / 1024) }
 }
 
 mkdirSync(outputDir, { recursive: true })
 const server = await startServer()
-const browser = await chromium.launch(
-  process.env.PLAYWRIGHT_EXECUTABLE_PATH
-    ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
-    : {}
-)
+let browser
 const rows = []
 const shots = []
 try {
+  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH })
   for (const example of examples) {
     const { context, page, problems } = await load(browser, `${example.name}/`)
     let inspector = 'visible'
@@ -175,8 +169,11 @@ try {
   rows.push({ example: 'landing', problems: landing.problems, inspector: 'n/a' })
   await landing.context.close()
 } finally {
-  await browser.close()
-  server.kill()
+  try {
+    await browser?.close()
+  } finally {
+    server.kill()
+  }
 }
 
 console.log('\n| Page | 4xx and console errors | Inspector |\n| --- | --- | --- |')

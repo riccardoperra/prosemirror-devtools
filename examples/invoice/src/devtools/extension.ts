@@ -45,8 +45,7 @@ const validationInspector = createPluginStateInspector({
   })
 })
 
-/** Awareness traffic is presence, not document transport, so only document messages are reported. */
-function transportSignal(event: ProviderEvent): TransportSignal | null {
+function documentTransportSignal(event: ProviderEvent): TransportSignal | null {
   if (event.kind === 'connection') return event
   if (event.type !== 'update' && event.type !== 'sync-step-2') return null
   return {
@@ -61,7 +60,7 @@ function collabInspectors(editor: Editor, collab: CollabSession) {
   const transport = createTransportObserver()
   transport.observe({ kind: 'connection', state: 'connected' })
   const stop = collab.provider.subscribe((event) => {
-    const signal = transportSignal(event)
+    const signal = documentTransportSignal(event)
     if (signal) transport.observe(signal)
   })
   const undoManager = () => yUndoPluginKey.getState(editor.state)?.undoManager
@@ -70,14 +69,12 @@ function collabInspectors(editor: Editor, collab: CollabSession) {
     transport,
     syncPluginKey: ySyncPluginKey,
     getUndoManager: undoManager,
-    describeOrigin: (origin) =>
-      origin === collab.provider
-        ? 'BroadcastChannel receive'
-        : origin === ySyncPluginKey
-          ? 'Local ProseMirror edit'
-          : origin === undoManager()
-            ? 'Yjs undo manager'
-            : 'Unknown Yjs origin'
+    describeOrigin: (origin) => {
+      if (origin === collab.provider) return 'BroadcastChannel receive'
+      if (origin === ySyncPluginKey) return 'Local ProseMirror edit'
+      if (origin === undoManager()) return 'Yjs undo manager'
+      return 'Unknown Yjs origin'
+    }
   })
   return {
     inspectors: [yjs],
@@ -113,7 +110,6 @@ export const createInvoiceDevtools = (collab: CollabSession | null): AnyExtensio
             { extensionName: 'invoiceReadOnly', pluginKeys: [readOnlyKey] },
             { extensionName: 'spotlight', pluginKeys: [spotlightKey] },
             { extensionName: 'collaboration', pluginKeys: [ySyncPluginKey, yUndoPluginKey] },
-            // Its awareness listener plugin has an unexported key, so only the cursor plugin is declared.
             { extensionName: 'collaborationCaret', pluginKeys: [yCursorPluginKey] }
           ]
         }),

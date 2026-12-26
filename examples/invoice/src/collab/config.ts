@@ -12,11 +12,9 @@ export type RoomConfig = Extract<CollabConfig, { mode: 'room' }>
 
 export const defaultRoom = 'invoice'
 
-/** Per tab, so a reload keeps its user while a second tab picks another one. */
 const userStorageKey = 'invoice-workbench:user'
 
-/** Each name keeps its color in every tab, so carets read the same everywhere. */
-const people: readonly CollabUser[] = [
+const people: readonly [CollabUser, ...CollabUser[]] = [
   { name: 'Ada', color: '#2383e2' },
   { name: 'Grace', color: '#d9730d' },
   { name: 'Linus', color: '#0f7b6c' },
@@ -30,7 +28,7 @@ function colorFor(name: string): string {
   if (known) return known.color
   let hash = 0
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return people[hash % people.length]!.color
+  return (people[hash % people.length] ?? people[0]).color
 }
 
 export function userNamed(name: string): CollabUser {
@@ -59,17 +57,22 @@ export function readCollabConfig(search: string, storage: Storage | null): Colla
   const params = new URLSearchParams(search)
   if (params.has('solo')) return { mode: 'solo' }
   const room = params.get('room')?.trim() || defaultRoom
-  const name = params.get('user')?.trim() || readStoredName(storage) || people[0]!.name
+  const name = params.get('user')?.trim() || readStoredName(storage) || people[0].name
   return { mode: 'room', room, user: userNamed(name) }
+}
+
+function writeStoredName(name: string): boolean {
+  try {
+    sessionStorage.setItem(userStorageKey, name)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Writes the room and user back, so the address bar is shareable and a reload keeps both. */
 export function rememberIdentity(room: string, user: CollabUser): void {
-  try {
-    sessionStorage.setItem(userStorageKey, user.name)
-  } catch {
-    // Storage can be blocked. The URL still carries the user.
-  }
+  writeStoredName(user.name)
   history.replaceState(history.state, '', collabUrl(location.href, room, user.name))
 }
 

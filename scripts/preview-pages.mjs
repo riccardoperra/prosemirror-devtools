@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Serves pages-dist under the same base path GitHub Pages uses, to check the site before deploying.
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join, normalize } from 'node:path'

@@ -1,8 +1,4 @@
-import type { Editor } from '@tiptap/core'
-
 import { collabUrl, nextFreeUser } from './collab/config'
-import type { CollabSession } from './collab/session'
-import type { DevtoolsActions } from './devtools/context'
 import {
   addComment,
   addLineItem,
@@ -20,91 +16,13 @@ import {
   selectEverything,
   selectFirstRow,
   selectPage,
-  selectRange,
   setSlowPlugin,
   setStatus,
   undo
 } from './invoice/commands'
-import { findSection, nodeNames, pages, readMeta } from './invoice/document'
-
-/** Visible names of the inspector panels, as the tabs label them, plus two viewers outside it. */
-export type InspectorPanel =
-  | 'State'
-  | 'Selection'
-  | 'Transactions'
-  | 'Events & commands'
-  | 'Performance'
-  | 'Plugins'
-  | 'Rendering'
-  | 'Snapshots'
-  | 'Context'
-  | 'Invoice'
-  | 'WebMCP'
-  | 'Recording viewer'
-  | 'Chrome Performance panel'
-
-/** The inspector groups panels under top-level section tabs. */
-export const panelSections: Record<InspectorPanel, string> = {
-  State: 'Document',
-  Selection: 'Document',
-  Transactions: 'Timeline',
-  'Events & commands': 'Timeline',
-  Performance: 'Performance',
-  Plugins: 'Plugins',
-  Rendering: 'Plugins',
-  Snapshots: 'Snapshots',
-  Context: 'Context',
-  Invoice: 'Invoice',
-  WebMCP: 'WebMCP',
-  'Recording viewer': 'Recording viewer',
-  'Chrome Performance panel': 'Chrome Performance panel'
-}
-
-export interface Scenario {
-  readonly id: string
-  readonly title: string
-  readonly description: string
-  /** Listed only in that mode. Without it, the scenario runs in both. */
-  readonly mode?: 'solo' | 'room'
-  /**
-   * Scenarios that need diagnostics get the devtools shell's actions, or null when it is off.
-   * Room scenarios get the collaboration session, which is null under `?solo`.
-   */
-  run(
-    editor: Editor,
-    devtools: DevtoolsActions | null,
-    collab: CollabSession | null
-  ): boolean | Promise<boolean>
-  /** Where to look, best place first. */
-  readonly inspect: readonly { readonly panel: InspectorPanel; readonly observe: string }[]
-}
-
-function selectSellerName(editor: Editor): boolean {
-  const parties = findSection(editor.state.doc, nodeNames.parties)
-  const name = parties?.node.firstChild?.firstChild
-  if (!parties || !name) return false
-  const start = parties.pos + 3
-  return selectRange(editor, start, start + name.content.size)
-}
-
-/** The cover's introduction paragraph is the last section of page 1. */
-function caretInCoverIntro(editor: Editor): boolean {
-  const cover = pages(editor.state.doc)[0]
-  const intro = cover?.node.lastChild
-  if (!cover || !intro?.isTextblock) return false
-  const end = cover.pos + cover.node.nodeSize - 2
-  return selectRange(editor, end, end)
-}
-
-function caretInHeading(editor: Editor, text: string): boolean {
-  let target: number | null = null
-  editor.state.doc.descendants((node, pos) => {
-    if (target !== null) return false
-    if (node.type.name === 'heading' && node.textContent === text) target = pos + node.nodeSize - 1
-    return !node.isTextblock
-  })
-  return target !== null && selectRange(editor, target, target)
-}
+import { readMeta } from './invoice/document'
+import type { Scenario } from './scenario'
+import { caretInCoverIntro, caretInHeading, selectSellerName } from './scenario-selections'
 
 export const scenarios: readonly Scenario[] = [
   {

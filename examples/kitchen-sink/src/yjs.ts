@@ -1,11 +1,18 @@
 import { createDiagnosticDemoPlugin } from '@prosemirror-devtools/demo-kit/diagnostic-plugin'
-import { Editor, Extension } from '@tiptap/core'
+import { Editor, Extension, type Extensions } from '@tiptap/core'
 import Collaboration from '@tiptap/extension-collaboration'
 import StarterKit from '@tiptap/starter-kit'
 import { ySyncPluginKey, yUndoPluginKey } from '@tiptap/y-tiptap'
-import { createProseMirrorDevtoolsDiagnostics } from 'prosemirror-inspector/core'
+import {
+  createProseMirrorDevtoolsDiagnostics,
+  type DevtoolsDiagnosticsController,
+  type DevtoolsStore
+} from 'prosemirror-inspector/core'
 import { createTiptapInspector } from 'prosemirror-inspector/inspectors/tiptap'
-import { createTransportObserver } from 'prosemirror-inspector/inspectors/transport'
+import {
+  createTransportObserver,
+  type TransportObserver
+} from 'prosemirror-inspector/inspectors/transport'
 import { createYjsInspector, type YjsInspector } from 'prosemirror-inspector/inspectors/yjs'
 import {
   detachTiptapDevtools,
@@ -23,6 +30,55 @@ import {
   type FixtureOptions,
   type Peer
 } from './types'
+
+function inspectorExtension(options: {
+  readonly peer: Peer
+  readonly document: Y.Doc
+  readonly transport: TransportObserver
+  readonly diagnostics: DevtoolsDiagnosticsController
+  readonly store: DevtoolsStore
+  readonly instrumentPlugins: boolean
+  readonly remoteOrigin: object
+}): Extension {
+  let inspector: YjsInspector | null = null
+  return Extension.create({
+    name: 'inspector',
+    priority: 10000,
+    onBeforeCreate() {
+      const editor = this.editor
+      const undoManager = () => yUndoPluginKey.getState(editor.state)?.undoManager
+      inspector = createYjsInspector({
+        document: options.document,
+        transport: options.transport,
+        syncPluginKey: ySyncPluginKey,
+        getUndoManager: undoManager,
+        describeOrigin: (origin) => {
+          if (origin === options.remoteOrigin) return 'in-memory provider receive'
+          if (origin === undoManager()) return 'local Yjs undo manager'
+          return 'Unknown Yjs document origin'
+        }
+      })
+      setupTiptapDevtools(editor, {
+        id: `yjs-${options.peer}`,
+        label: `Tiptap Yjs ${options.peer}`,
+        store: options.store,
+        performanceMarks: false,
+        captureProfile: 'bounded',
+        instrumentPlugins: options.instrumentPlugins,
+        diagnostics: options.diagnostics,
+        inspectors: [inspector, createTiptapInspector({ editor }), textImpactInspector]
+      })
+    },
+    dispatchTransaction(props) {
+      dispatchTiptapTransaction(this.editor, props)
+    },
+    onDestroy() {
+      detachTiptapDevtools(this.editor)
+      inspector?.dispose()
+      options.diagnostics.dispose()
+    }
+  })
+}
 
 export function mountYjs({
   containers,
@@ -47,55 +103,31 @@ export function mountYjs({
   let active = true
   const createPeer = (peer: Peer) => {
     const diagnostics = devtoolsEnabled ? createProseMirrorDevtoolsDiagnostics() : undefined
-    let inspector: YjsInspector | null = null
-    const native = Extension.create({
-      name: 'inspector',
-      priority: 10000,
-      onBeforeCreate() {
-        const editor = this.editor
-        inspector = createYjsInspector({
+    const peerTransport = transport[peer]
+    const extensions: Extensions = [
+      StarterKit.configure({ undoRedo: false, trailingNode: false }),
+      Collaboration.configure({ document: docs[peer] }),
+      Extension.create({
+        name: 'demoVisuals',
+        addProseMirrorPlugins: () => [createDiagnosticDemoPlugin({ blockExamples: true })]
+      })
+    ]
+    if (diagnostics && peerTransport) {
+      extensions.push(
+        inspectorExtension({
+          peer,
           document: docs[peer],
-          ...(transport[peer] ? { transport: transport[peer] } : {}),
-          syncPluginKey: ySyncPluginKey,
-          getUndoManager: () => yUndoPluginKey.getState(editor.state)?.undoManager,
-          describeOrigin: (origin) =>
-            origin === remoteOrigin
-              ? 'in-memory provider receive'
-              : origin === yUndoPluginKey.getState(editor.state)?.undoManager
-                ? 'local Yjs undo manager'
-                : 'Unknown Yjs document origin'
-        })
-        setupTiptapDevtools(editor, {
-          id: `yjs-${peer}`,
-          label: `Tiptap Yjs ${peer}`,
+          transport: peerTransport,
+          diagnostics,
           store,
-          performanceMarks: false,
-          captureProfile: 'bounded',
           instrumentPlugins,
-          ...(diagnostics ? { diagnostics } : {}),
-          inspectors: [inspector, createTiptapInspector({ editor }), textImpactInspector]
+          remoteOrigin
         })
-      },
-      dispatchTransaction(props) {
-        dispatchTiptapTransaction(this.editor, props)
-      },
-      onDestroy() {
-        detachTiptapDevtools(this.editor)
-        inspector?.dispose()
-        diagnostics?.dispose()
-      }
-    })
+      )
+    }
     const editor = new Editor({
       element: containers[peer],
-      extensions: [
-        StarterKit.configure({ undoRedo: false, trailingNode: false }),
-        Collaboration.configure({ document: docs[peer] }),
-        Extension.create({
-          name: 'demoVisuals',
-          addProseMirrorPlugins: () => [createDiagnosticDemoPlugin({ blockExamples: true })]
-        }),
-        ...(devtoolsEnabled ? [native] : [])
-      ],
+      extensions,
       enableExtensionDispatchTransaction: true,
       editorProps: { attributes: { role: 'textbox', 'aria-label': `Tiptap Yjs editor ${peer}` } },
       onTransaction: changed
@@ -157,12 +189,18 @@ export function mountYjs({
         const at = $from.parent.isTextblock ? $from.end() : $from.pos
         return editor.commands.insertContentAt(at, ` Sample from peer ${peer}.`)
       }
-      if (diagnostics) diagnostics.traceCommand(commandLabels[command], run)
-      else run()
+      if (diagnostics) {
+        diagnostics.traceCommand(commandLabels[command], run)
+      } else {
+        run()
+      }
     },
     setPaused(peer, paused) {
-      if (paused) store.pauseCapture(`yjs-${peer}`)
-      else store.resumeCapture(`yjs-${peer}`)
+      if (paused) {
+        store.pauseCapture(`yjs-${peer}`)
+      } else {
+        store.resumeCapture(`yjs-${peer}`)
+      }
     },
     status: () => `Yjs updates waiting for delivery · ${pending.length}.`,
     dispose() {

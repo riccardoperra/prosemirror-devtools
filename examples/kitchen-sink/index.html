@@ -6,7 +6,103 @@
     <title>ProseMirror Inspector kitchen sink</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <main class="kitchen-sink">
+        <h1>ProseMirror Inspector kitchen sink</h1>
+        <p>
+          Two editors, a shared document, and controls to see what happens before and after
+          delivery.
+        </p>
+        <details class="demo-guide" hidden>
+          <summary>Try the kitchen sink</summary>
+          <ol>
+            <li>
+              Hold delivery and insert a sample in A. Open <strong>Transactions</strong> to see the
+              pending step, then deliver it and inspect the new dispatch. Try
+              <strong>Insert outside history in A</strong> to see an explicit undo exclusion.
+            </li>
+            <li>
+              Pick a transaction and inspect <strong>Rendering</strong> for the highlighted text,
+              paragraph decoration, widget and paragraph NodeView. Compare capture profiles to see
+              which events require instrumentation.
+            </li>
+            <li>
+              In <strong>Events</strong>, search for <strong>Undo</strong> after undoing an edit.
+              Open the linked dispatch for its effects and diff. Repeat in
+              <strong>Tiptap Collaboration with Yjs</strong> to see what the Yjs sample can explain.
+            </li>
+            <li>
+              Insert a sample to see <strong>Text impact</strong> in Transactions. In Events, select
+              <strong>Insert sample</strong> to see the custom detail next to the linked dispatch.
+            </li>
+            <li>
+              Export an editor session and open the recording below. Refresh editor sessions after a
+              fixture reset. Open a second inspector to compare two live selections.
+            </li>
+          </ol>
+          <p>Both agent bridges expose the same live editor sessions in development.</p>
+        </details>
+        <div class="toolbar">
+          <label
+            >Collaboration system
+            <select id="system">
+              <option value="official">Official ProseMirror collab</option>
+              <option value="yjs">Tiptap Collaboration with Yjs</option>
+            </select></label
+          >
+          <label id="profile-control"
+            >Capture profile
+            <select id="profile">
+              <option value="instrumented">Instrument before state</option>
+              <option value="attach">Attach only</option>
+            </select></label
+          >
+          <label><input id="hold" type="checkbox" />Hold delivery</label>
+          <label
+            >Delivery delay
+            <input
+              id="delay"
+              type="number"
+              value="250"
+              min="0"
+              max="5000"
+              aria-label="Delivery delay in milliseconds"
+            />ms</label
+          >
+          <button id="deliver">Deliver queued updates</button
+          ><button id="reset">Reset fixture</button>
+        </div>
+        <div class="peers">
+          <section>
+            <h2>Peer A</h2>
+            <div class="toolbar">
+              <button id="undo-A">Undo in A</button><button id="redo-A">Redo in A</button
+              ><button id="sample-A">Insert sample in A</button>
+              <button id="sample-excluded" hidden>Insert outside history in A</button>
+              <button id="pause-A" aria-pressed="false">Pause capture A</button>
+            </div>
+            <div id="editor-A" class="editor"></div>
+          </section>
+          <section>
+            <h2>Peer B</h2>
+            <div class="toolbar">
+              <button id="undo-B">Undo in B</button><button id="redo-B">Redo in B</button
+              ><button id="sample-B">Insert sample in B</button>
+              <button id="pause-B" aria-pressed="false">Pause capture B</button>
+            </div>
+            <div id="editor-B" class="editor"></div>
+          </section>
+        </div>
+        <output id="status" aria-live="polite"></output>
+        <p id="coverage" class="coverage"></p>
+        <details id="sample-details" class="sample-details" hidden>
+          <summary>Current provider samples and coverage</summary>
+          <pre id="samples"></pre>
+        </details>
+        <div id="inspector" class="inspector" aria-label="ProseMirror Inspector"></div>
+        <div id="demo-actions" class="demo-actions"></div>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

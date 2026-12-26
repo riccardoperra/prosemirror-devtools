@@ -10,6 +10,8 @@ import {
   type ProseMirrorRecordingInspectorMount
 } from 'prosemirror-inspector/recordings-panel'
 
+import { elementBuilder, type ElementBuilder } from './dom'
+
 export interface RecordingControlsOptions {
   container: HTMLElement
   client: ProseMirrorInspectionClient
@@ -25,42 +27,76 @@ function sameTarget(left: InspectionTarget, right: InspectionTarget): boolean {
   )
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function renderRecordingSection(h: ElementBuilder) {
+  const editorSelect = h('select', { 'aria-label': 'Recording export editor' })
+  const refreshButton = h('button', { type: 'button' }, 'Refresh editor sessions')
+  const exportButton = h('button', { type: 'button' }, 'Export diagnostic recording')
+  const download = h('a', { hidden: true }, 'Download last recording')
+  const fileInput = h('input', {
+    'aria-label': 'Import diagnostic recording',
+    type: 'file',
+    accept: 'application/json,.json'
+  })
+  const openButton = h('button', { type: 'button', disabled: true }, 'Open exported recording')
+  const status = h(
+    'p',
+    { role: 'status', 'aria-live': 'polite' },
+    'Choose the editor session to export.'
+  )
+  const viewer = h('div', { style: 'height:680px;display:none' })
+  const section = h(
+    'section',
+    { 'aria-label': 'Diagnostic recordings' },
+    h('h2', {}, 'Diagnostic recordings'),
+    h('p', {}, 'Save a bounded diagnostic file or open one for read-only inspection.'),
+    h(
+      'div',
+      {
+        class: 'recording-actions',
+        style: 'display:flex;flex-wrap:wrap;align-items:center;gap:8px'
+      },
+      h('label', {}, 'Export editor ', editorSelect),
+      refreshButton,
+      exportButton,
+      download,
+      h('label', {}, 'Import diagnostic recording ', fileInput),
+      openButton
+    ),
+    status,
+    viewer
+  )
+  return {
+    section,
+    editorSelect,
+    refreshButton,
+    exportButton,
+    download,
+    fileInput,
+    openButton,
+    status,
+    viewer
+  }
+}
+
 export function mountRecordingControls(options: RecordingControlsOptions): () => void {
   const doc = options.container.ownerDocument
-  const section = doc.createElement('section')
-  section.setAttribute('aria-label', 'Diagnostic recordings')
-  section.innerHTML = `<h2>Diagnostic recordings</h2>
-    <p>Save a bounded diagnostic file or open one for read-only inspection.</p>
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
-      <label>Export editor <select aria-label="Recording export editor"></select></label>
-      <button type="button" data-action="refresh">Refresh editor sessions</button>
-      <button type="button" data-action="export">Export diagnostic recording</button>
-      <a data-action="download" hidden>Download last recording</a>
-      <label>Import diagnostic recording <input aria-label="Import diagnostic recording" type="file" accept="application/json,.json"></label>
-      <button type="button" data-action="open" disabled>Open exported recording</button>
-    </div>
-    <p role="status" aria-live="polite" data-recording-status>Choose the editor session to export.</p>
-    <div data-recording-inspector style="height:680px;display:none"></div>`
+  const h = elementBuilder(doc)
+  const {
+    section,
+    editorSelect,
+    refreshButton,
+    exportButton,
+    download,
+    fileInput,
+    openButton,
+    status,
+    viewer
+  } = renderRecordingSection(h)
   options.container.append(section)
-  const editorSelect = section.querySelector<HTMLSelectElement>('select')
-  const exportButton = section.querySelector<HTMLButtonElement>('[data-action="export"]')
-  const refreshButton = section.querySelector<HTMLButtonElement>('[data-action="refresh"]')
-  const openButton = section.querySelector<HTMLButtonElement>('[data-action="open"]')
-  const download = section.querySelector<HTMLAnchorElement>('[data-action="download"]')
-  const fileInput = section.querySelector<HTMLInputElement>('input[type="file"]')
-  const status = section.querySelector<HTMLElement>('[data-recording-status]')
-  const viewer = section.querySelector<HTMLElement>('[data-recording-inspector]')
-  if (
-    !editorSelect ||
-    !exportButton ||
-    !refreshButton ||
-    !openButton ||
-    !download ||
-    !fileInput ||
-    !status ||
-    !viewer
-  )
-    throw new Error('Recording controls could not mount.')
   let selectedTarget = options.target
   let lastExport: string | undefined
   let downloadURL: string | undefined
@@ -71,8 +107,6 @@ export function mountRecordingControls(options: RecordingControlsOptions): () =>
   const message = (text: string): void => {
     status.textContent = text
   }
-  const errorMessage = (error: unknown): string =>
-    error instanceof Error ? error.message : String(error)
   const refresh = (initial = false): void => {
     const editors = options.client.listEditors()
     const requested = selectedTarget
@@ -95,8 +129,11 @@ export function mountRecordingControls(options: RecordingControlsOptions): () =>
   }
   const openRecording = (recording: ProseMirrorRecording): void => {
     viewer.style.display = 'block'
-    if (inspector) inspector.update({ recording, theme: 'light' })
-    else inspector = mountProseMirrorRecordingInspector(viewer, { recording, theme: 'light' })
+    if (inspector) {
+      inspector.update({ recording, theme: 'light' })
+    } else {
+      inspector = mountProseMirrorRecordingInspector(viewer, { recording, theme: 'light' })
+    }
     message(`Opened offline recording ${recording.id}.`)
   }
   refresh(true)

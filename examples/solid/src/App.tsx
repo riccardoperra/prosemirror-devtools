@@ -27,7 +27,7 @@ export function App() {
         <div class="plugin-bar">
           <div class="plugin-list">
             <span>plugins:</span>
-            <code>history · keymap · wordCount</code>
+            <code>history, keymap, wordCount</code>
           </div>
           <label class="plugin-toggle">
             <input

@@ -1,0 +1,57 @@
+:root {
+  --canvas: #f7f7f5;
+  --surface: #ffffff;
+  --surface-subtle: #f4f4f2;
+  --hover: rgb(55 53 47 / 0.05);
+  --pressed: rgb(55 53 47 / 0.09);
+  --text: #2f2e2b;
+  --text-muted: #73726e;
+  --text-faint: #a5a49f;
+  --hairline: rgb(55 53 47 / 0.09);
+  --hairline-strong: rgb(55 53 47 / 0.16);
+  --accent: #2383e2;
+  --accent-soft: rgb(35 131 226 / 0.07);
+  --accent-ring: rgb(35 131 226 / 0.35);
+  --danger: #d44c47;
+  --highlight: #fbf3db;
+  --highlight-strong: #e9c46a;
+
+  --canvas-translucent: rgb(247 247 245 / 0.86);
+  --primary-hover: #45443f;
+  --text-on-color: #ffffff;
+  --text-on-dark-muted: rgb(255 255 255 / 0.72);
+  --selection: rgb(35 131 226 / 0.2);
+  --spotlight: rgb(35 131 226 / 0.16);
+  --comment-highlight: rgb(233 196 106 / 0.24);
+  --comment-text: #8a6d1f;
+
+  /* One row per status: badges and status actions read the same pair. */
+  --status-draft-fg: #73726e;
+  --status-draft-bg: rgb(55 53 47 / 0.06);
+  --status-sent-fg: #1f6fc1;
+  --status-sent-bg: rgb(35 131 226 / 0.1);
+  --status-paid-fg: #2f7a52;
+  --status-paid-bg: rgb(68 131 97 / 0.12);
+  --status-void-fg: #c4403b;
+  --status-void-bg: rgb(212 76 71 / 0.1);
+
+  --shadow-sheet: 0 1px 2px rgb(15 15 15 / 0.04), 0 8px 24px rgb(15 15 15 / 0.06);
+  --shadow-card: 0 1px 2px rgb(15 15 15 / 0.05);
+  --shadow-popover:
+    0 0 0 1px rgb(15 15 15 / 0.05), 0 4px 8px rgb(15 15 15 / 0.06), 0 12px 28px rgb(15 15 15 / 0.1);
+  --font:
+    'Inter', ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial,
+    sans-serif;
+  --radius-sheet: 4px;
+  --radius-sm: 6px;
+  --radius: 8px;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --press-duration: 140ms;
+  --hover-duration: 120ms;
+  --popover-duration: 160ms;
+  --sheet-width: 794px;
+  --sheet-height: 1123px;
+  --sheet-padding: 64px;
+  --topbar-height: 52px;
+  --row-columns: minmax(0, 1fr) 44px 84px 48px 64px 100px 24px;
+}

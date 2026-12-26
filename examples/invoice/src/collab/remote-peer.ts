@@ -5,8 +5,7 @@ import { BroadcastProvider } from './broadcast-provider'
 import type { CollabSession } from './session'
 
 const syncTimeoutMs = 1000
-/** Long enough to see the bot's avatar arrive, edit, and leave. */
-const lingerMs = 1200
+const visibleBotLingerMs = 1200
 
 function firstRowText(fragment: Y.XmlFragment): Y.XmlText | null {
   for (const element of fragment.createTreeWalker(
@@ -51,7 +50,7 @@ export async function simulateRemoteEdit(collab: CollabSession): Promise<boolean
     const text = firstRowText(doc.getXmlFragment('default'))
     if (!text) return false
     text.insert(text.length, ' (edited remotely)')
-    await new Promise((resolve) => setTimeout(resolve, lingerMs))
+    await new Promise((resolve) => setTimeout(resolve, visibleBotLingerMs))
     return true
   } finally {
     provider.destroy()

@@ -78,7 +78,7 @@ function LineItemView({ node, editor, getPos, updateAttributes }: ReactNodeViewP
           label="Unit price"
           className="row-price"
           value={item.unitPrice}
-          scale={100}
+          storedUnitsPerDisplayedUnit={100}
           step={0.01}
           min={0}
           disabled={!editable}

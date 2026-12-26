@@ -21,11 +21,7 @@ interface DiscoveredTool {
   execute(input: unknown): unknown
 }
 
-/**
- * Chrome DevTools MCP finds page tools by dispatching this event. Dispatching it here runs the same
- * traced tools, so the WebMCP tab records the calls without a connected agent.
- */
-function discoverTools(): readonly DiscoveredTool[] {
+function discoverToolsLikeChromeDevtoolsMcp(): readonly DiscoveredTool[] {
   let tools: readonly DiscoveredTool[] = []
   const event = new Event('devtoolstooldiscovery')
   Object.defineProperty(event, 'respondWith', {
@@ -85,7 +81,7 @@ function download(recording: ProseMirrorRecording): void {
 
 export const devtoolsActions: DevtoolsActions = {
   async askAgent() {
-    const tools = discoverTools()
+    const tools = discoverToolsLikeChromeDevtoolsMcp()
     if (tools.length === 0) return false
     const listing = await call(tools, 'prosemirror_editors', {})
     const editors = listing.editors as readonly { target: InspectionTarget }[]

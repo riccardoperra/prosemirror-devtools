@@ -1,3 +1,4 @@
+import { islandStyleProps } from '@codeui/styles/island'
 import type { DevtoolsExtensionContext } from 'prosemirror-inspector'
 import { createReactDevtoolsExtension } from 'prosemirror-inspector/react'
 import { NodeSelection, TextSelection, type EditorState } from 'prosemirror-state'
@@ -19,6 +20,15 @@ function formatTime(at: number): string {
   return `${pad(time.getHours())}:${pad(time.getMinutes())}:${pad(time.getSeconds())}.${pad(time.getMilliseconds(), 3)}`
 }
 
+const { class: columnClass, ...column } = islandStyleProps({
+  variant: 'main',
+  class: 'invoice-panel-column'
+})
+const { class: groupClass, ...group } = islandStyleProps({
+  variant: 'default',
+  class: 'invoice-panel-section'
+})
+
 function Section({
   title,
   meta,
@@ -29,7 +39,7 @@ function Section({
   children: ReactNode
 }) {
   return (
-    <section className="invoice-panel__section" aria-label={title}>
+    <section className={groupClass} {...group} aria-label={title}>
       <header>
         <h3>{title}</h3>
         {meta ? <span>{meta}</span> : null}
@@ -44,7 +54,7 @@ function DocumentSection({ document }: { document: InvoiceDebugState['document']
   const facts: readonly (readonly [string, ReactNode])[] = [
     [
       'Status',
-      <span key="status" className="invoice-panel__status" data-status={document.status}>
+      <span key="status" className="invoice-panel-status" data-status={document.status}>
         {document.status}
       </span>
     ],
@@ -60,7 +70,7 @@ function DocumentSection({ document }: { document: InvoiceDebugState['document']
   ]
   return (
     <Section title="Document">
-      <dl className="invoice-panel__facts">
+      <dl className="invoice-panel-facts">
         {facts.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -82,9 +92,9 @@ function CommentsSection({
   return (
     <Section title="Comments" meta={comments.length}>
       {comments.length === 0 ? (
-        <p className="invoice-panel__empty">No comment marks in the document.</p>
+        <p className="invoice-panel-empty">No comment marks in the document.</p>
       ) : (
-        <ul className="invoice-panel__list">
+        <ul className="invoice-panel-list">
           {comments.map((comment) => (
             <li key={comment.id}>
               <button
@@ -102,13 +112,13 @@ function CommentsSection({
                   )
                 }
               >
-                <span className="invoice-panel__row-title">
+                <span className="invoice-panel-row-title">
                   <strong>{comment.author}</strong>
                   <span data-tone={comment.resolved ? 'success' : 'warning'}>
                     {comment.resolved ? 'resolved' : 'open'}
                   </span>
                 </span>
-                <span className="invoice-panel__quote">{comment.quote}</span>
+                <span className="invoice-panel-quote">{comment.quote}</span>
                 <code>
                   {comment.id} · {comment.from}–{comment.to}
                 </code>
@@ -134,14 +144,14 @@ function ValidationSection({
       meta={`${validation.invalidRows} invalid · ${validation.delayMs ? `${validation.delayMs} ms delay` : 'no delay'}`}
     >
       {validation.groups.length === 0 ? (
-        <p className="invoice-panel__empty">Every row passes.</p>
+        <p className="invoice-panel-empty">Every row passes.</p>
       ) : (
         validation.groups.map((group) => (
-          <div key={group.code} className="invoice-panel__group">
+          <div key={group.code} className="invoice-panel-group">
             <p>
               <code>{group.code}</code> {group.message}
             </p>
-            <ul className="invoice-panel__chips">
+            <ul className="invoice-panel-chips">
               {group.rows.map((row) => (
                 <li key={row.id}>
                   <button
@@ -178,13 +188,13 @@ function EventsSection({ events }: { events: readonly DomainEventEntry[] }) {
   return (
     <Section title="Domain events" meta={`last ${events.length}`}>
       {events.length === 0 ? (
-        <p className="invoice-panel__empty">Edit the invoice or run a scenario.</p>
+        <p className="invoice-panel-empty">Edit the invoice or run a scenario.</p>
       ) : (
-        <ol className="invoice-panel__events">
+        <ol className="invoice-panel-events">
           {[...events].reverse().map((event) => (
             <li key={event.id} data-tone={event.tone}>
               <time>{formatTime(event.at)}</time>
-              <span className="invoice-panel__event-label">
+              <span className="invoice-panel-event-label">
                 {event.label}
                 <small>
                   {event.kind} · {event.category}
@@ -227,11 +237,11 @@ function CollaborationSection({
   ]
   return (
     <Section title="Collaboration" meta={`${snapshot.peers.length} online`}>
-      <ul className="invoice-panel__peers" aria-label="Connected users">
+      <ul className="invoice-panel-peers" aria-label="Connected users">
         {snapshot.peers.map((peer) => (
           <li key={peer.clientId}>
-            <span className="invoice-panel__peer-dot" style={{ background: peer.color }} />
-            <span className="invoice-panel__peer-name">
+            <span className="invoice-panel-peer-dot" style={{ background: peer.color }} />
+            <span className="invoice-panel-peer-name">
               {peer.name}
               <small data-tone={peer.self ? 'success' : undefined}>
                 {peer.self ? 'local' : 'remote'}
@@ -241,7 +251,7 @@ function CollaborationSection({
           </li>
         ))}
       </ul>
-      <dl className="invoice-panel__facts">
+      <dl className="invoice-panel-facts">
         {facts.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -261,7 +271,6 @@ export function InvoicePanel({
   collab: CollabSession | null
 }) {
   const instance = context.data.instance(sessionId)
-  // EditorState is immutable, so its identity is a faithful snapshot of every dispatch.
   const view = useSyncExternalStore(instance.subscribe, () => instance()?.view)
   const editorState = useSyncExternalStore(instance.subscribe, () => instance()?.view.state)
   const events = useSyncExternalStore(domainEventLog.subscribe, domainEventLog.get)
@@ -270,26 +279,26 @@ export function InvoicePanel({
     [editorState, events]
   )
   if (!view || !editorState || !debug) {
-    return <p className="invoice-panel__empty">The invoice editor is not registered.</p>
+    return <p className="invoice-panel-empty">The invoice editor is not registered.</p>
   }
   return (
     <div className="invoice-panel" data-theme={context.host.theme}>
-      <div className="invoice-panel__column">
+      <div className={columnClass} {...column}>
         {collab ? <CollaborationSection collab={collab} editorState={editorState} /> : null}
         <DocumentSection document={debug.document} />
         <Section title="Find" meta={debug.find.query ? `“${debug.find.query}”` : 'idle'}>
-          <p className="invoice-panel__empty">
+          <p className="invoice-panel-empty">
             {debug.find.query
               ? `${debug.find.matches} matches decorated`
               : 'No query. Use Find in the toolbar.'}
           </p>
         </Section>
       </div>
-      <div className="invoice-panel__column">
+      <div className={columnClass} {...column}>
         <CommentsSection comments={debug.comments} view={view} />
         <ValidationSection validation={debug.validation} view={view} />
       </div>
-      <div className="invoice-panel__column">
+      <div className={columnClass} {...column}>
         <EventsSection events={debug.events} />
       </div>
     </div>

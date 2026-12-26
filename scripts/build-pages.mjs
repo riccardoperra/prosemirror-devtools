@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// Builds the GitHub Pages site: the landing page at the root and each example under <name>/.
 import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'

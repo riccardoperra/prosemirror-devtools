@@ -1,6 +1,3 @@
-// The examples published on GitHub Pages. Adding an example to the site is one row here.
-
-/** Builds a Vite example with the inspector on, under its Pages base path. */
 const vite = (name) => (base) => [
   '--filter',
   `@prosemirror-devtools/${name}-demo`,

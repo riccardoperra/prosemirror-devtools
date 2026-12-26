@@ -7,10 +7,10 @@ import {
   installProseMirrorChromeBridge,
   installProseMirrorWebMCPBridge
 } from 'prosemirror-inspector/agent'
-import { createProseMirrorInspectionClient } from 'prosemirror-inspector/core'
 import {
   createProseMirrorDevtoolsSession,
-  createProseMirrorDevtoolsStore
+  createProseMirrorDevtoolsStore,
+  createProseMirrorInspectionClient
 } from 'prosemirror-inspector/core'
 import { createHistoryInspector } from 'prosemirror-inspector/inspectors/history'
 import { mountProseMirrorDevtools } from 'prosemirror-inspector/standalone'
@@ -45,22 +45,6 @@ const disposeWebMCP =
   inspectionClient && webMcp ? await installProseMirrorWebMCPBridge(inspectionClient, webMcp) : null
 const app = document.querySelector<HTMLDivElement>('#app')
 if (!app) throw new Error('Missing application container')
-app.innerHTML = `<main>
-  <h1>Standalone ProseMirror Inspector</h1>
-  <p>Press Enter at the end of Alpha to create a second empty list item and move the caret to position 12. Undo restores the original list and caret at position 8.</p>
-  <div class="toolbar">
-    <button id="focus">Focus editor</button><button id="undo">Undo</button><button id="redo">Redo</button><button id="reset">Reset fixture</button>
-    <label>Capture profile <select id="profile"><option value="instrumented">Instrument before state</option><option value="attach">Attach only</option></select></label>
-  </div>
-  <div id="webmcp-demo" class="toolbar" hidden>
-    <button id="webmcp-call">List editors via WebMCP</button>
-    <output id="webmcp-status" aria-live="polite"></output>
-  </div>
-  <p id="coverage"></p><div id="editor" class="editor"></div>
-  <output id="status" aria-live="polite"></output>
-  <details><summary>Current document and selection</summary><pre id="state"></pre></details>
-  <div id="inspector" class="inspector" aria-label="ProseMirror Inspector"></div>
-</main>`
 function element<T extends HTMLElement>(selector: string, type: { new (): T }): T {
   const found = app?.querySelector(selector)
   if (!(found instanceof type)) throw new Error(`Missing ${selector}`)
@@ -77,6 +61,13 @@ const redoButton = element('#redo', HTMLButtonElement)
 let disposeEditor = () => {}
 let runCommand: (name: string, command: Command) => void = () => {}
 let focusEditor = () => {}
+
+function coverageText(diagnostics: boolean, captureProfile: string): string {
+  if (!diagnostics) return 'Diagnostics are disabled in this production build.'
+  return captureProfile === 'instrumented'
+    ? 'Plugins are instrumented before EditorState creation. Input handlers and plugin hooks are observed.'
+    : 'Attach captures dispatches. Existing plugin hooks and input handlers are not instrumented.'
+}
 
 function reset(): void {
   disposeEditor()
@@ -138,16 +129,15 @@ function reset(): void {
     redoButton.disabled = !redo(current)
   }
   const unsubscribe = store.subscribe(render)
-  coverage.textContent = !session
-    ? 'Diagnostics are disabled in this production build.'
-    : profile.value === 'instrumented'
-      ? 'Plugins are instrumented before EditorState creation. Input handlers and plugin hooks are observed.'
-      : 'Attach captures dispatches. Existing plugin hooks and input handlers are not instrumented.'
+  coverage.textContent = coverageText(session !== null, profile.value)
   focusEditor = () => view.focus()
   runCommand = (name, command) => {
     const execute = () => command(view.state, view.dispatch, view)
-    if (session?.diagnostics) session.diagnostics.traceCommand(name, execute)
-    else execute()
+    if (session?.diagnostics) {
+      session.diagnostics.traceCommand(name, execute)
+    } else {
+      execute()
+    }
     view.focus()
   }
   render()

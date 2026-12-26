@@ -28,16 +28,17 @@ function issueWidget(row: InvalidRow): HTMLElement {
   return element
 }
 
-function busyWait(ms: number): void {
+function blockMainThreadForSlowPluginScenario(ms: number): void {
   const until = performance.now() + ms
-  while (performance.now() < until) {
-    // Blocks on purpose: the slow-plugin scenario needs real main-thread time in the hook.
+  let now = performance.now()
+  while (now < until) {
+    now = performance.now()
   }
 }
 
 function validate(doc: ProseMirrorNode, delayMs: number): ValidationState {
   return measure('Validate line items', 'validation', () => {
-    if (delayMs > 0) busyWait(delayMs)
+    if (delayMs > 0) blockMainThreadForSlowPluginScenario(delayMs)
     const invalid: InvalidRow[] = []
     const decorations: Decoration[] = []
     const rows = lineItemRows(doc)
@@ -71,10 +72,10 @@ export const validationPlugin = new Plugin<ValidationState>({
   key: validationKey,
   state: {
     init: (_config, state) => validate(state.doc, 0),
-    apply(tr, value, _oldState, newState) {
+    apply(tr, value) {
       const delay = tr.getMeta(validationKey) as { delayMs: number } | undefined
-      if (delay) return validate(newState.doc, delay.delayMs)
-      return tr.docChanged ? validate(newState.doc, value.delayMs) : value
+      if (delay) return validate(tr.doc, delay.delayMs)
+      return tr.docChanged ? validate(tr.doc, value.delayMs) : value
     }
   },
   props: {

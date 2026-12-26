@@ -6,7 +6,38 @@
     <title>Standalone ProseMirror</title>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <main>
+        <h1>Standalone ProseMirror Inspector</h1>
+        <p>
+          Press Enter at the end of Alpha to create a second empty list item and move the caret to
+          position 12. Undo restores the original list and caret at position 8.
+        </p>
+        <div class="toolbar">
+          <button id="focus">Focus editor</button><button id="undo">Undo</button
+          ><button id="redo">Redo</button><button id="reset">Reset fixture</button>
+          <label
+            >Capture profile
+            <select id="profile">
+              <option value="instrumented">Instrument before state</option>
+              <option value="attach">Attach only</option>
+            </select></label
+          >
+        </div>
+        <div id="webmcp-demo" class="toolbar" hidden>
+          <button id="webmcp-call">List editors via WebMCP</button>
+          <output id="webmcp-status" aria-live="polite"></output>
+        </div>
+        <p id="coverage"></p>
+        <div id="editor" class="editor"></div>
+        <output id="status" aria-live="polite"></output>
+        <details>
+          <summary>Current document and selection</summary>
+          <pre id="state"></pre>
+        </details>
+        <div id="inspector" class="inspector" aria-label="ProseMirror Inspector"></div>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

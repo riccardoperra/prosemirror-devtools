@@ -30,14 +30,99 @@ const statusActions: Record<InvoiceStatus, string> = {
   draft: 'Back to draft'
 }
 
-/** Moving forward is the toolbar's job; stepping back or voiding is rare and lives under More. */
-const secondaryStatuses: readonly InvoiceStatus[] = ['void', 'draft']
+const statusesUnderMore: readonly InvoiceStatus[] = ['void', 'draft']
 
 export function Glyph({ children }: { children: string }) {
   return (
     <span className="glyph" aria-hidden="true">
       {children}
     </span>
+  )
+}
+
+interface MenuItemOptions {
+  readonly disabled?: boolean
+  readonly danger?: boolean
+  readonly action: () => unknown
+}
+
+interface MoreActionsProps {
+  readonly editor: Editor
+  readonly menuId: string
+  readonly locked: boolean
+  readonly selectedRows: number
+  readonly backward: readonly InvoiceStatus[]
+  readonly onOpenRecording: () => void
+}
+
+function MoreActions({
+  editor,
+  menuId,
+  locked,
+  selectedRows,
+  backward,
+  onOpenRecording
+}: MoreActionsProps) {
+  const devtools = useDevtools()
+  const collab = useCollab()
+  const rowsLabel = selectedRows > 1 ? 'rows' : 'row'
+  const noEditableRows = locked || selectedRows === 0
+  const item = (label: string, { disabled = false, danger = false, action }: MenuItemOptions) => (
+    <button
+      key={label}
+      type="button"
+      role="menuitem"
+      className={danger ? 'is-danger' : undefined}
+      disabled={disabled}
+      popoverTarget={menuId}
+      popoverTargetAction="hide"
+      onClick={() => action()}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <>
+      {item(`Duplicate ${rowsLabel}`, {
+        disabled: noEditableRows,
+        action: () => duplicateSelectedRows(editor)
+      })}
+      {item('Select all rows', { action: () => selectAllLineItems(editor) })}
+      {item('10% off all rows', { disabled: locked, action: () => applyDiscountToAll(editor, 10) })}
+      <hr />
+      {item('Page break', { disabled: locked, action: () => insertPageBreak(editor) })}
+      {item('Move section to next page', {
+        disabled: locked,
+        action: () => moveSectionToNextPage(editor)
+      })}
+      <hr />
+      {backward.map((next) =>
+        item(statusActions[next], {
+          danger: next === 'void',
+          action: () => setStatus(editor, next)
+        })
+      )}
+      {item(`Delete ${rowsLabel}`, {
+        disabled: noEditableRows,
+        danger: true,
+        action: () => deleteRows(editor)
+      })}
+      <hr />
+      {collab
+        ? item('Work alone (no collaboration)', {
+            action: () => location.assign(soloUrl(location.href))
+          })
+        : item('Collaborate in two tabs', {
+            action: () => location.assign(roomUrl(location.href))
+          })}
+      {devtools ? (
+        <>
+          <hr />
+          {item('Export recording', { action: () => devtools.exportRecording() })}
+          {item('Open recording…', { action: onOpenRecording })}
+        </>
+      ) : null}
+    </>
   )
 }
 
@@ -50,7 +135,6 @@ interface ToolbarProps {
 export function Toolbar({ editor, findOpen, onToggleFind }: ToolbarProps) {
   const [field, setField] = useState<FieldKey>('customer.name')
   const devtools = useDevtools()
-  const collab = useCollab()
   const recordingFile = useRef<HTMLInputElement>(null)
   const state = useEditorState({
     editor,
@@ -67,9 +151,8 @@ export function Toolbar({ editor, findOpen, onToggleFind }: ToolbarProps) {
     }
   })
   const { locked, selectedRows, status } = state
-  const rowsLabel = selectedRows > 1 ? 'rows' : 'row'
-  const forward = transitions[status].filter((next) => !secondaryStatuses.includes(next))
-  const backward = transitions[status].filter((next) => secondaryStatuses.includes(next))
+  const forward = transitions[status].filter((next) => !statusesUnderMore.includes(next))
+  const backward = transitions[status].filter((next) => statusesUnderMore.includes(next))
   return (
     <div className="toolbar" role="toolbar" aria-label="Invoice actions">
       <div className="toolbar-group">
@@ -136,65 +219,16 @@ export function Toolbar({ editor, findOpen, onToggleFind }: ToolbarProps) {
       </div>
       <div className="toolbar-group">
         <MoreMenu label="More">
-          {(close) => {
-            const item = (
-              label: string,
-              disabled: boolean,
-              action: () => unknown,
-              danger = false
-            ) => (
-              <button
-                key={label}
-                type="button"
-                role="menuitem"
-                className={danger ? 'is-danger' : undefined}
-                disabled={disabled}
-                onClick={() => {
-                  action()
-                  close()
-                }}
-              >
-                {label}
-              </button>
-            )
-            return (
-              <>
-                {item(`Duplicate ${rowsLabel}`, locked || selectedRows === 0, () =>
-                  duplicateSelectedRows(editor)
-                )}
-                {item('Select all rows', false, () => selectAllLineItems(editor))}
-                {item('10% off all rows', locked, () => applyDiscountToAll(editor, 10))}
-                <hr />
-                {item('Page break', locked, () => insertPageBreak(editor))}
-                {item('Move section to next page', locked, () => moveSectionToNextPage(editor))}
-                <hr />
-                {backward.map((next) =>
-                  item(statusActions[next], false, () => setStatus(editor, next), next === 'void')
-                )}
-                {item(
-                  `Delete ${rowsLabel}`,
-                  locked || selectedRows === 0,
-                  () => deleteRows(editor),
-                  true
-                )}
-                <hr />
-                {collab
-                  ? item('Work alone (no collaboration)', false, () =>
-                      location.assign(soloUrl(location.href))
-                    )
-                  : item('Collaborate in two tabs', false, () =>
-                      location.assign(roomUrl(location.href))
-                    )}
-                {devtools ? (
-                  <>
-                    <hr />
-                    {item('Export recording', false, () => devtools.exportRecording())}
-                    {item('Open recording…', false, () => recordingFile.current?.click())}
-                  </>
-                ) : null}
-              </>
-            )
-          }}
+          {(menuId) => (
+            <MoreActions
+              editor={editor}
+              menuId={menuId}
+              locked={locked}
+              selectedRows={selectedRows}
+              backward={backward}
+              onOpenRecording={() => recordingFile.current?.click()}
+            />
+          )}
         </MoreMenu>
         {devtools ? (
           <input
@@ -203,9 +237,10 @@ export function Toolbar({ editor, findOpen, onToggleFind }: ToolbarProps) {
             accept="application/json,.json"
             hidden
             aria-label="Recording file"
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
+            onChange={() => {
+              const input = recordingFile.current
+              const file = input?.files?.[0]
+              if (input) input.value = ''
               if (file) void devtools.openRecording(file)
             }}
           />

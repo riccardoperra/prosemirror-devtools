@@ -80,7 +80,7 @@ export function generateLineItems(count: number, invalidEvery = 0): LineItem[] {
     description: `${generatedDescriptions[index % generatedDescriptions.length]} #${index + 1}`,
     quantity: invalidEvery && index % invalidEvery === invalidEvery - 1 ? 0 : (index % 7) + 1,
     unitPrice: cents(2_500 + ((index * 1_337) % 40_000)),
-    vatRate: vatRates[index % vatRates.length]!,
+    vatRate: vatRates[index % vatRates.length] ?? vatRates[0],
     discountPercent: index % 9 === 0 ? 10 : 0
   }))
 }

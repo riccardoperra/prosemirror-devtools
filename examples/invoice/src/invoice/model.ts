@@ -164,8 +164,11 @@ export function groupTimesheet(entries: readonly TimesheetEntry[]): TimesheetGro
   const groups = new Map<string, TimesheetEntry[]>()
   for (const entry of entries) {
     const group = groups.get(entry.project)
-    if (group) group.push(entry)
-    else groups.set(entry.project, [entry])
+    if (group) {
+      group.push(entry)
+    } else {
+      groups.set(entry.project, [entry])
+    }
   }
   return [...groups].map(([project, grouped]) => ({
     project,

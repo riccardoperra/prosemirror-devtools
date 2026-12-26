@@ -1,4 +1,4 @@
-import type { Node as ProseMirrorNode } from 'prosemirror-model'
+import type { NodeType, Node as ProseMirrorNode, Schema } from 'prosemirror-model'
 
 import type { Invoice, InvoiceMeta, LineItem } from './model'
 
@@ -16,6 +16,12 @@ export const nodeNames = {
   signature: 'signature',
   field: 'field'
 } as const
+
+export function nodeType(schema: Schema, name: string): NodeType {
+  const type = schema.nodes[name]
+  if (!type) throw new Error(`The invoice schema has no ${name} node.`)
+  return type
+}
 
 export type PartyRole = 'seller' | 'buyer'
 
@@ -90,12 +96,17 @@ export function readInvoice(doc: ProseMirrorNode): Invoice {
   const items: LineItem[] = []
   for (const { node } of sections(doc)) {
     if (node.type.name === nodeNames.meta) meta = node.attrs as InvoiceMeta
-    if (node.type.name === nodeNames.lineItems) node.forEach((row) => items.push(readLineItem(row)))
+    if (node.type.name === nodeNames.lineItems) {
+      node.forEach((row) => items.push(readLineItem(row)))
+    }
     if (node.type.name === nodeNames.parties) {
       node.forEach((party) => {
         const name = party.firstChild?.textContent ?? ''
-        if (party.attrs.role === 'seller') seller = name
-        else buyer = name
+        if (party.attrs.role === 'seller') {
+          seller = name
+        } else {
+          buyer = name
+        }
       })
     }
   }

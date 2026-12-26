@@ -6,10 +6,6 @@ import {
 } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 
-/**
- * Step 1 announces a state vector and asks for what it lacks. A joining peer also asks the others
- * to announce theirs, so both sides end up with the union.
- */
 type Message =
   | { readonly type: 'sync-step-1'; readonly stateVector: Uint8Array; readonly joining: boolean }
   | { readonly type: 'sync-step-2'; readonly update: Uint8Array }
