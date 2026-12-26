@@ -4,7 +4,12 @@ import type {
   ProseMirrorRecordingInspectorMountOptions
 } from './production/recordings-panel'
 
-export * from './production/recordings-panel'
+export { RecordingInspector } from './production/recordings-panel'
+export type {
+  RecordingInspectorProps,
+  ProseMirrorRecordingInspectorMount,
+  ProseMirrorRecordingInspectorMountOptions
+} from './production/recordings-panel'
 
 /** Mounts the read-only recording viewer in development. Other environments return an inactive handle. */
 export function mountProseMirrorRecordingInspector(

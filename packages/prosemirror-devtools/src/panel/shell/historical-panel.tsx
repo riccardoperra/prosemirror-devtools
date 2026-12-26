@@ -4,8 +4,8 @@ import type { InspectionQuery } from '../../inspection/types'
 import { JsonTree } from '../json-tree'
 import { usePanelInspection } from '../panel-provider'
 import type { ProseMirrorDevtoolsTab } from '../panel.types'
-import { panelStyles } from '../styles'
 import { InspectionReadout } from '../ui/inspection-readout'
+import * as ui from '../ui/layout'
 
 const historicalQueries: Partial<
   Record<ProseMirrorDevtoolsTab, readonly { label: string; query: InspectionQuery }[]>
@@ -30,8 +30,8 @@ export function HistoricalPanel(props: { panel: ProseMirrorDevtoolsTab }): JSX.E
   const inspection = usePanelInspection()
   const queries = createMemo(() => historicalQueries[props.panel] ?? [])
   return (
-    <div class={panelStyles.pmScroll}>
-      <p class={panelStyles.pmPerformanceNote}>
+    <div {...ui.workspace}>
+      <p {...ui.note}>
         This pane reads the selected historical point. Current editor state and DOM positions are
         available after choosing Follow live.
       </p>
@@ -42,7 +42,7 @@ export function HistoricalPanel(props: { panel: ProseMirrorDevtoolsTab }): JSX.E
             <Show
               when={result()}
               fallback={
-                <p role="status" class={panelStyles.pmWarning}>
+                <p role="status" {...ui.warning}>
                   This editor does not provide inspection read points.
                 </p>
               }
@@ -53,9 +53,9 @@ export function HistoricalPanel(props: { panel: ProseMirrorDevtoolsTab }): JSX.E
         }}
       </For>
       <Show when={props.panel === 'plugins' && inspection.transaction()}>
-        <section aria-label="Captured plugin hook timings" class={panelStyles.pmSection}>
-          <div class={panelStyles.pmDetailHeading}>
-            <span class={panelStyles.pmSectionTitle}>Captured plugin hook timings</span>
+        <section aria-label="Captured plugin hook timings" {...ui.group}>
+          <div {...ui.sectionHeading}>
+            <span {...ui.sectionTitle}>Captured plugin hook timings</span>
           </div>
           <JsonTree value={inspection.transaction()?.timings} defaultExpandedDepth={1} />
         </section>

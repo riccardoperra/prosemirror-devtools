@@ -2,14 +2,18 @@ import { createMemo, createSignal, Show, type JSX } from 'solid-js'
 
 import type { TransactionRecord } from '../../../../core/types'
 import { groupPluginTimings } from '../../../../performance/group-plugin-timings'
-import { panelStyles } from '../../../styles'
+import { countLabel } from '../../../formatters'
 import { Badge } from '../../../ui/badge'
 import { EmptyState } from '../../../ui/empty-state'
+import * as ui from '../../../ui/layout'
 import { ViewSwitch } from '../../../ui/view-switch'
 import { PluginTimingTimeline } from '../timeline/plugin-timing-timeline'
 import { getPluginRankingVisibility, type DispatchCostView } from './model'
 import { PluginCostRanking } from './plugin-cost-ranking'
 import { DispatchCostSummary } from './summary'
+
+import panelStyles from '../../../panel.module.css'
+import surfaceStyles from '../../../ui/surfaces.module.css'
 
 interface DispatchCoverageWarningProps {
   record: TransactionRecord
@@ -18,10 +22,10 @@ interface DispatchCoverageWarningProps {
 function DispatchCoverageWarning(props: DispatchCoverageWarningProps): JSX.Element {
   const message = createMemo(() => {
     if (
-      props.record.customDispatchDuration == null ||
+      props.record.customDispatchDuration === null ||
       (props.record.applicationStatus !== 'unknown' &&
-        props.record.applyDuration != null &&
-        props.record.viewUpdateDuration != null)
+        props.record.applyDuration !== null &&
+        props.record.viewUpdateDuration !== null)
     ) {
       return null
     }
@@ -31,9 +35,7 @@ function DispatchCoverageWarning(props: DispatchCoverageWarningProps): JSX.Eleme
       : 'This custom dispatcher did not expose both phases synchronously. Public state and view calls are split when observed; deferred or externally managed work remains unattributed.'
   })
 
-  return (
-    <Show when={message()}>{(value) => <div class={panelStyles.pmWarning}>{value()}</div>}</Show>
-  )
+  return <Show when={message()}>{(value) => <div {...ui.warning}>{value()}</div>}</Show>
 }
 
 interface DispatchCostViewSwitchProps {
@@ -72,9 +74,9 @@ export function DispatchCostBreakdown(props: DispatchCostBreakdownProps): JSX.El
   return (
     <>
       <div class={panelStyles.pmWorkspaceHeading}>
-        <span class={panelStyles.pmSectionTitle}>Dispatch cost</span>
-        <Badge>{groups().length} plugins</Badge>
-        <span class={panelStyles.pmSpacer} />
+        <span {...ui.sectionTitle}>Dispatch cost</span>
+        <Badge>{countLabel(groups().length, 'plugin')}</Badge>
+        <span class={surfaceStyles.pmSpacer} />
         <DispatchCostViewSwitch onChange={selectView} value={view()} />
       </div>
       <DispatchCoverageWarning record={props.record} />

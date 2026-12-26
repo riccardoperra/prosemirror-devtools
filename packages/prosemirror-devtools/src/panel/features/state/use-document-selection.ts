@@ -33,26 +33,22 @@ export function useDocumentSelection(
   const selected = createMemo<SelectedDocumentNode>(() => {
     const doc = state().doc
     const shared = inspection?.position()
-    const current = inspection
-      ? shared?.doc === doc
-        ? shared
-        : { pos: 0, isRoot: true }
-      : location()
-    const currentNode = current.isRoot
-      ? doc
-      : current.pos >= 0 && current.pos < doc.content.size
-        ? doc.nodeAt(current.pos)
-        : null
-    return currentNode
-      ? { node: currentNode, pos: current.pos, isRoot: current.isRoot }
-      : { node: doc, pos: 0, isRoot: true }
+    const root = { node: doc, pos: 0, isRoot: true }
+    if (inspection && shared?.doc !== doc) return root
+    const current = shared ?? location()
+    if (current.isRoot || current.pos < 0 || current.pos >= doc.content.size) return root
+    const node = doc.nodeAt(current.pos)
+    return node ? { node, pos: current.pos, isRoot: false } : root
   })
 
   const select = (node: ProseMirrorNode, pos: number): void => {
     const doc = state().doc
     const next = { pos, isRoot: node === doc }
-    if (inspection) inspection.selectPosition({ ...next, doc })
-    else setLocation(next)
+    if (inspection) {
+      inspection.selectPosition({ ...next, doc })
+    } else {
+      setLocation(next)
+    }
   }
 
   const selectNode = (node: ProseMirrorNode, pos: number): void => {

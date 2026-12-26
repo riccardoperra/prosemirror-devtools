@@ -1,10 +1,11 @@
 import { createUniqueId, Show, type JSX } from 'solid-js'
 
 import type { PluginTimingGroup } from '../../../../performance/group-plugin-timings'
-import { panelStyles } from '../../../styles'
 import { FAST_PLUGIN_THRESHOLD_MS } from './model'
 import { PluginCostChart } from './plugin-cost-chart'
 import { PluginTimingDetails } from './plugin-timing-details'
+
+import costStyles from './cost.module.css'
 
 export interface PluginCostRankingProps {
   groups: readonly PluginTimingGroup[]
@@ -24,12 +25,12 @@ export function PluginCostRanking(props: PluginCostRankingProps): JSX.Element {
         <PluginCostChart groups={props.visibleGroups} />
       </div>
       <Show when={props.hiddenFastPluginCount > 0}>
-        <div class={panelStyles.pmFastPluginDisclosure}>
+        <div class={costStyles.pmFastPluginDisclosure}>
           <button
             aria-controls={chartId}
             aria-expanded={props.showAllFastPlugins}
-            class={panelStyles.pmFastPluginToggle}
-            onClick={props.onToggleFastPlugins}
+            class={costStyles.pmFastPluginToggle}
+            onClick={() => props.onToggleFastPlugins()}
             type="button"
           >
             <span aria-hidden="true">{props.showAllFastPlugins ? '−' : '+'}</span>

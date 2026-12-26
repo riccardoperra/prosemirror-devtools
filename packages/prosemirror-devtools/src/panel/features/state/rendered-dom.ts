@@ -81,10 +81,6 @@ function walk(nodes: Iterable<Node>, mapper: Mapper, limit: number): RenderedDom
   return { entries: read(nodes), truncated }
 }
 
-/**
- * The parts of prosemirror-view's internal `pmViewDesc` expando this reader relies on. It is not
- * public API, so every read goes through `readViewDesc`, which tolerates its absence.
- */
 type ViewDesc = Readonly<{
   dom: Node
   nodeDOM?: Node
@@ -102,7 +98,6 @@ function viewDescOf(dom: Node): ViewDesc | undefined {
   return typeof desc === 'object' && desc !== null && 'dom' in desc ? (desc as ViewDesc) : undefined
 }
 
-/** Undefined when the element has no readable view desc of its own. */
 function readViewDesc(element: Element): RenderedDomRole | undefined {
   try {
     const desc = viewDescOf(element)
@@ -110,7 +105,6 @@ function readViewDesc(element: Element): RenderedDomRole | undefined {
     if (desc.mark)
       return { kind: 'mark', name: desc.mark.type.name, from: desc.posAtStart, to: desc.posAtEnd }
     if (desc.widget) return { kind: 'widget', from: desc.posAtStart }
-    // A node decoration can wrap the node's own DOM; the wrapper then owns the desc.
     if (desc.node && desc.nodeDOM === element)
       return { kind: 'node', name: desc.node.type.name, from: desc.posBefore, to: desc.posAfter }
     return { kind: 'outside' }

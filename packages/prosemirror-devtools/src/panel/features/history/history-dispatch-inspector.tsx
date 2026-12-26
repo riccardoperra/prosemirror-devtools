@@ -7,8 +7,11 @@ import type { RegisteredProseMirrorInstance, TransactionRecord } from '../../../
 import { formatDateTime, formatMs, formatTime } from '../../formatters'
 import { JsonTree } from '../../json-tree'
 import { useOptionalPanelInspection } from '../../panel-provider'
-import { cx, panelStyles } from '../../styles'
+import { cx } from '../../styles'
 import { Badge } from '../../ui/badge'
+import { inlineAction, action } from '../../ui/controls'
+import { Field, fields } from '../../ui/field'
+import * as ui from '../../ui/layout'
 import { ViewSwitch } from '../../ui/view-switch'
 import { ChangesView } from '../changes/changes-view'
 import { DocumentDiffView } from '../changes/document-diff-view'
@@ -24,18 +27,16 @@ import {
   type TransactionSummary
 } from './summarize-dispatch'
 
+import panelStyles from '../../panel.module.css'
+import dataStyles from '../../ui/data.module.css'
+import fieldStyles from '../../ui/field.module.css'
+import rowStyles from '../../ui/rows.module.css'
+import surfaceStyles from '../../ui/surfaces.module.css'
+import historyStyles from './history.module.css'
+
 export interface HistoryDispatchInspectorProps {
   instance: RegisteredProseMirrorInstance
   record: TransactionRecord
-}
-
-function Field(props: { label: string; children: JSX.Element }): JSX.Element {
-  return (
-    <>
-      <dt>{props.label}</dt>
-      <dd>{props.children}</dd>
-    </>
-  )
 }
 
 function MetaValue(props: { value: unknown }): JSX.Element {
@@ -43,7 +44,7 @@ function MetaValue(props: { value: unknown }): JSX.Element {
     <Show
       when={props.value !== null && typeof props.value === 'object'}
       fallback={
-        <span class={panelStyles.pmStepSubject}>
+        <span class={fieldStyles.pmStepSubject}>
           {JSON.stringify(props.value) ?? String(props.value)}
         </span>
       }
@@ -53,12 +54,11 @@ function MetaValue(props: { value: unknown }): JSX.Element {
   )
 }
 
-/** Lazy JSON behind a disclosure: the payload renders only once opened. */
 function JsonDisclosure(props: { label: string; children: () => JSX.Element }): JSX.Element {
   const [open, setOpen] = createSignal(false)
   return (
     <details
-      class={panelStyles.pmDisclosure}
+      class={dataStyles.pmDisclosure}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>{props.label}</summary>
@@ -77,42 +77,45 @@ function TransactionSection(props: {
   const meta = createMemo(() => Object.entries(transaction().meta))
 
   return (
-    <section aria-label={origin().label} class={panelStyles.pmSection}>
-      <div class={panelStyles.pmDetailHeading}>
-        <span class={panelStyles.pmSectionTitle}>{origin().label}</span>
+    <section aria-label={origin().label} {...ui.group}>
+      <div {...ui.sectionHeading}>
+        <span {...ui.sectionTitle}>{origin().label}</span>
         <Show when={origin().pluginKey && props.onPlugin}>
           <button
-            class={panelStyles.pmInlineAction}
-            onClick={() => props.onPlugin?.(origin().pluginKey!)}
+            {...inlineAction}
+            onClick={() => {
+              const key = origin().pluginKey
+              if (key) props.onPlugin?.(key)
+            }}
             type="button"
           >
             Inspect plugin
           </button>
         </Show>
-        <span class={panelStyles.pmSpacer} />
+        <span class={surfaceStyles.pmSpacer} />
         <Show when={transaction().docChanged}>
-          <Badge tone="green">doc</Badge>
+          <Badge tone="success">doc</Badge>
         </Show>
         <Show when={transaction().selectionSet}>
-          <Badge tone="blue">selection</Badge>
+          <Badge tone="info">selection</Badge>
         </Show>
         <Show when={transaction().storedMarksSet}>
           <Badge>marks</Badge>
         </Show>
       </div>
-      <dl class={panelStyles.pmFields}>
+      <dl {...fields}>
         <Field label="steps">
           <Show
             when={props.summary.steps.length > 0}
-            fallback={<span class={panelStyles.pmMuted}>none</span>}
+            fallback={<span class={rowStyles.pmMuted}>none</span>}
           >
-            <ol class={panelStyles.pmStepList}>
+            <ol class={fieldStyles.pmStepList}>
               <For each={props.summary.steps}>
                 {(step, index) => (
                   <li>
-                    <span class={panelStyles.pmStepIndex}>{index() + 1}</span>
+                    <span class={fieldStyles.pmStepIndex}>{index() + 1}</span>
                     <StepLine step={step} />
-                    <span class={panelStyles.pmStepType}>{step.stepType}</span>
+                    <span class={fieldStyles.pmStepType}>{step.stepType}</span>
                   </li>
                 )}
               </For>
@@ -129,7 +132,7 @@ function TransactionSection(props: {
         <Show when={transaction().captureError}>
           {(error) => (
             <Field label="capture">
-              <span class={panelStyles.pmMuted}>{error()}</span>
+              <span class={rowStyles.pmMuted}>{error()}</span>
             </Field>
           )}
         </Show>
@@ -143,6 +146,24 @@ function TransactionSection(props: {
   )
 }
 
+function dispatchDocuments(record: TransactionRecord, schema: ProseMirrorNode['type']['schema']) {
+  const read = (phase: 'before' | 'after'): ProseMirrorNode | null => {
+    const kept = getRecordedTransactionDocument(record, phase)
+    if (kept) return kept
+    try {
+      return ProseMirrorNode.fromJSON(
+        schema,
+        (phase === 'before' ? record.docBefore : record.docAfter) as never
+      )
+    } catch {
+      return null
+    }
+  }
+  const before = read('before')
+  const after = read('after')
+  return before && after ? { before, after } : undefined
+}
+
 export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): JSX.Element {
   const [mode, setMode] = createSignal<'summary' | 'changes'>('summary')
   const inspection = useOptionalPanelInspection()
@@ -150,25 +171,9 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
   const headline = createMemo(() => summarizeDispatch(props.record, transactions()))
   const selectionBefore = createMemo(() => describeSelection(props.record.selectionBefore))
   const selectionAfter = createMemo(() => describeSelection(props.record.selectionAfter))
-  /** The documents around the dispatch: kept in memory, else parsed from the recorded JSON. */
-  const documents = createMemo(() => {
-    const schema = props.instance.view.state.schema
-    const read = (phase: 'before' | 'after'): ProseMirrorNode | null => {
-      const kept = getRecordedTransactionDocument(props.record, phase)
-      if (kept) return kept
-      try {
-        return ProseMirrorNode.fromJSON(
-          schema,
-          (phase === 'before' ? props.record.docBefore : props.record.docAfter) as never
-        )
-      } catch {
-        return null
-      }
-    }
-    const before = read('before')
-    const after = read('after')
-    return before && after ? { before, after } : undefined
-  })
+  const documents = createMemo(() =>
+    dispatchDocuments(props.record, props.instance.view.state.schema)
+  )
   const appended = () => props.record.transactions.filter(({ appended }) => appended).length
   const open = (panel: string): void => {
     inspection?.selectTransaction({
@@ -181,17 +186,17 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
   return (
     <section
       aria-label={`Dispatch ${props.record.id} inspector`}
-      class={cx(panelStyles.pmDispatchInspector, panelStyles.pmScroll)}
+      class={cx(surfaceStyles.pmDispatchInspector, surfaceStyles.pmScroll)}
     >
-      <header class={panelStyles.pmDispatchHeader}>
-        <div class={panelStyles.pmDispatchIdentity}>
+      <header class={historyStyles.pmDispatchHeader}>
+        <div class={historyStyles.pmDispatchIdentity}>
           <strong>#{props.record.id}</strong>
-          <span class={panelStyles.pmDispatchTitle} title={headline().title}>
+          <span class={historyStyles.pmDispatchTitle} title={headline().title}>
             <DispatchHeadlineText headline={headline()} />
           </span>
-          <span class={panelStyles.pmRowDetail}>
+          <span class={historyStyles.pmDispatchTimestamp}>
             <time
-              class={panelStyles.pmHistoryTimestamp}
+              class={historyStyles.pmHistoryTimestamp}
               dateTime={new Date(props.record.timestamp).toISOString()}
               title={formatDateTime(props.record.timestamp)}
             >
@@ -200,21 +205,17 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
             · {formatMs(props.record.totalDuration)}
           </span>
         </div>
-        <span class={panelStyles.pmSpacer} />
+        <span class={surfaceStyles.pmSpacer} />
         <Show when={inspection}>
-          <button class={panelStyles.pmInlineAction} onClick={() => open('state')} type="button">
+          <button {...inlineAction} onClick={() => open('state')} type="button">
             Document
           </button>
-          <button
-            class={panelStyles.pmInlineAction}
-            onClick={() => open('performance')}
-            type="button"
-          >
+          <button {...inlineAction} onClick={() => open('performance')} type="button">
             Performance
           </button>
         </Show>
         <button
-          class={panelStyles.pmButton}
+          {...action}
           onClick={() =>
             restoreDocument(props.instance.view, props.record.docAfter, props.record.selectionAfter)
           }
@@ -225,7 +226,7 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
         </button>
       </header>
       <DispatchEffects record={props.record} showRaw />
-      <div class={cx(panelStyles.pmPaneHeader, panelStyles.pmPaneStatic)}>
+      <div {...ui.toolbar}>
         <ViewSwitch
           label="Transaction inspection mode"
           onChange={setMode}
@@ -237,16 +238,14 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
         />
       </div>
       <Show when={mode() === 'summary'} fallback={<ChangesView record={props.record} />}>
-        <aside aria-label="Transaction details">
-          <Show when={props.record.error}>
-            {(error) => <div class={panelStyles.pmWarning}>{error()}</div>}
-          </Show>
-          <section aria-label="Dispatch result" class={panelStyles.pmSection}>
-            <dl class={panelStyles.pmFields}>
+        <aside aria-label="Transaction details" {...ui.sections}>
+          <Show when={props.record.error}>{(error) => <div {...ui.warning}>{error()}</div>}</Show>
+          <section aria-label="Dispatch result" {...ui.group}>
+            <dl {...fields}>
               <Field label="result">
                 <TransactionBadges record={props.record} />
                 <Show when={!props.record.docChanged && !props.record.selectionSet}>
-                  <span class={panelStyles.pmMuted}>no document or selection change</span>
+                  <span class={rowStyles.pmMuted}>no document or selection change</span>
                 </Show>
               </Field>
               <Field label="selection">
@@ -255,12 +254,12 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
                   fallback={
                     <>
                       <span>{selectionAfter()}</span>
-                      <span class={panelStyles.pmMuted}>unchanged</span>
+                      <span class={rowStyles.pmMuted}>unchanged</span>
                     </>
                   }
                 >
-                  <span class={panelStyles.pmMuted}>{selectionBefore()}</span>
-                  <span aria-hidden="true" class={panelStyles.pmPathSeparator}>
+                  <span class={rowStyles.pmMuted}>{selectionBefore()}</span>
+                  <span aria-hidden="true" class={fieldStyles.pmPathSeparator}>
                     →
                   </span>
                   <span>{selectionAfter()}</span>
@@ -270,7 +269,7 @@ export function HistoryDispatchInspector(props: HistoryDispatchInspectorProps): 
                 <span>
                   {props.record.transactions.length}
                   <Show when={appended() > 0}>
-                    <span class={panelStyles.pmMuted}>
+                    <span class={rowStyles.pmMuted}>
                       {' '}
                       · 1 root, {appended()} appended by plugins
                     </span>

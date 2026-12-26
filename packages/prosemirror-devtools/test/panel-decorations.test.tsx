@@ -13,6 +13,7 @@ import type { RegisteredProseMirrorInstance } from '../src/core/types'
 import { mountDecorationOverlay } from '../src/panel/features/decorations/decoration-overlay'
 import { DecorationsView } from '../src/panel/features/decorations/decorations-view'
 import { createTestState, createTestView } from './helpers'
+import { required } from './required'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -59,7 +60,7 @@ function instance(
   view: EditorView,
   controller?: DevtoolsDiagnosticsController
 ): RegisteredProseMirrorInstance {
-  return {
+  const result: RegisteredProseMirrorInstance = {
     id: 'editor',
     label: 'Editor',
     view,
@@ -68,9 +69,10 @@ function instance(
     dispatchCount: 0,
     transactionLimit: 200,
     transactions: [],
-    pluginTimings: [],
-    ...(controller ? { diagnostics: controller } : {})
+    pluginTimings: []
   }
+  if (controller) result.diagnostics = controller
+  return result
 }
 
 function source(
@@ -89,187 +91,185 @@ function source(
 }
 
 function changeSelect(container: Element, name: string, value: string): void {
-  const select = container.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)!
+  const select = required(
+    container.querySelector<HTMLSelectElement>(`select[aria-label="${name}"]`)
+  )
   select.value = value
   select.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
 function button(container: Element, text: string): HTMLButtonElement {
-  return Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((item) =>
-    item.textContent?.includes(text)
-  )!
+  return required(
+    Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find((item) =>
+      item.textContent?.includes(text)
+    )
+  )
 }
 
-describe('Decorations panel', () => {
-  it('explains opt-in instrumentation when diagnostics are absent', () => {
-    const view = createTestView(createTestState('hello'))
-    const container = document.createElement('div')
-    const dispose = render(() => <DecorationsView instance={instance(view)} />, container)
-    try {
-      expect(container.textContent).toContain('Enable decoration diagnostics')
-      expect(
-        container.querySelector('[aria-label="Decoration diagnostics setup"]')?.textContent
-      ).toContain('diagnostics: true')
-      expect(container.textContent).toContain('session.instrumentPlugins(plugins)')
-    } finally {
-      dispose()
-      view.destroy()
-    }
-  })
+it('explains opt-in instrumentation when diagnostics are absent', () => {
+  const view = createTestView(createTestState({ text: 'hello' }))
+  const container = document.createElement('div')
+  const dispose = render(() => <DecorationsView instance={instance(view)} />, container)
+  try {
+    expect(container.textContent).toContain('Enable decoration diagnostics')
+    expect(
+      container.querySelector('[aria-label="Decoration diagnostics setup"]')?.textContent
+    ).toContain('diagnostics: true')
+    expect(container.textContent).toContain('session.instrumentPlugins(plugins)')
+  } finally {
+    dispose()
+    view.destroy()
+  }
+})
 
-  it('filters captured ranges and removes overlays when their source becomes stale', () => {
-    const view = createTestView(createTestState('hello'))
-    vi.spyOn(view, 'coordsAtPos').mockImplementation((pos) => ({
-      left: pos * 10,
-      right: pos * 10,
-      top: 20,
-      bottom: 40
-    }))
-    const first = source('comments')
-    const second = source('search', { ranges: [{ from: 3, to: 3, kind: 'widget', spec: {} }] })
-    const data = diagnostics({ decorations: [first, second] })
-    const container = document.createElement('div')
-    document.body.append(container)
-    const dispose = render(
-      () => <DecorationsView instance={instance(view, data.controller)} />,
-      container
+it('filters captured ranges and removes overlays when their source becomes stale', () => {
+  const view = createTestView(createTestState({ text: 'hello' }))
+  vi.spyOn(view, 'coordsAtPos').mockImplementation((pos) => ({
+    left: pos * 10,
+    right: pos * 10,
+    top: 20,
+    bottom: 40
+  }))
+  const first = source('comments')
+  const second = source('search', { ranges: [{ from: 3, to: 3, kind: 'widget', spec: {} }] })
+  const data = diagnostics({ decorations: [first, second] })
+  const container = document.createElement('div')
+  document.body.append(container)
+  const dispose = render(
+    () => <DecorationsView instance={instance(view, data.controller)} />,
+    container
+  )
+  try {
+    expect(data.listeners.size).toBe(1)
+    expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(2)
+    changeSelect(container, 'Filter diagnostics by plugin', 'search')
+    expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(1)
+    expect(container.querySelector('[aria-label="Observed decorations"]')?.textContent).toContain(
+      'widget'
     )
-    try {
-      expect(data.listeners.size).toBe(1)
-      expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(2)
-      changeSelect(container, 'Filter diagnostics by plugin', 'search')
-      expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(1)
-      expect(container.querySelector('[aria-label="Observed decorations"]')?.textContent).toContain(
-        'widget'
-      )
-      button(container, 'Show positions in editor').click()
-      expect(document.querySelectorAll('[data-prosemirror-decoration-overlay]')).toHaveLength(1)
-      expect(button(container, 'Hide positions in editor').getAttribute('aria-pressed')).toBe(
-        'true'
-      )
+    button(container, 'Show positions in editor').click()
+    expect(document.querySelectorAll('[data-prosemirror-decoration-overlay]')).toHaveLength(1)
+    expect(button(container, 'Hide positions in editor').getAttribute('aria-pressed')).toBe('true')
 
-      data.update({ decorations: [first, { ...second, stale: true }] })
-      expect(document.querySelector('[data-prosemirror-decoration-overlay]')).toBeNull()
-      expect(button(container, 'Show positions in editor').disabled).toBe(true)
-      expect(container.textContent).toContain('older document')
+    data.update({ decorations: [first, { ...second, stale: true }] })
+    expect(document.querySelector('[data-prosemirror-decoration-overlay]')).toBeNull()
+    expect(button(container, 'Show positions in editor').disabled).toBe(true)
+    expect(container.textContent).toContain('older document')
 
-      changeSelect(container, 'Filter diagnostics by plugin', '')
-      changeSelect(container, 'Filter decoration type', 'inline')
-      expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(1)
-      expect(container.querySelector('[aria-label="Observed decorations"]')?.textContent).toContain(
-        'comments'
-      )
-      button(container, 'Show positions in editor').click()
-      expect(document.querySelector('[data-prosemirror-decoration-overlay]')).not.toBeNull()
-      button(container, 'Node views').click()
-      expect(document.querySelector('[data-prosemirror-decoration-overlay]')).toBeNull()
-    } finally {
-      dispose()
-      view.destroy()
-    }
-    expect(data.listeners.size).toBe(0)
-  })
-
-  it('stops an overlay after document replacement even before fresh diagnostics arrive', () => {
-    const view = createTestView(createTestState('hello'))
-    vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: 10, right: 10, top: 10, bottom: 30 })
-    const data = diagnostics({ decorations: [source('comments')] })
-    const [current, setCurrent] = createSignal(instance(view, data.controller))
-    const container = document.createElement('div')
-    document.body.append(container)
-    const dispose = render(() => <DecorationsView instance={current()} />, container)
-    try {
-      button(container, 'Show positions in editor').click()
-      expect(document.querySelector('[data-prosemirror-decoration-overlay]')).not.toBeNull()
-      view.updateState(view.state.apply(view.state.tr.insertText('x', 1)))
-      setCurrent({ ...current() })
-      expect(document.querySelector('[data-prosemirror-decoration-overlay]')).toBeNull()
-      expect(button(container, 'Show positions in editor').getAttribute('aria-pressed')).toBe(
-        'false'
-      )
-      expect(button(container, 'Show positions in editor').disabled).toBe(true)
-      data.update({ decorations: [source('comments')] })
-      expect(button(container, 'Show positions in editor').disabled).toBe(false)
-    } finally {
-      dispose()
-      view.destroy()
-    }
-  })
-
-  it('bounds rendered rows and reacts to NodeView lifecycle observations', () => {
-    const view = createTestView(createTestState('hello'))
-    const nodeView: DevtoolsNodeViewRecord = {
-      id: 1,
-      pluginKey: 'cards',
-      pluginLabel: 'Cards',
-      nodeType: 'paragraph',
-      position: 0,
-      createdAt: 1,
-      updatedAt: 2,
-      destroyed: false,
-      updates: 2,
-      destroys: 0,
-      totalDuration: 2,
-      lastDuration: 1,
-      error: null
-    }
-    const data = diagnostics({
-      decorations: [
-        source('many', {
-          ranges: Array.from({ length: 225 }, () => ({ from: 1, to: 2, kind: 'inline', spec: {} }))
-        })
-      ],
-      nodeViews: [nodeView]
-    })
-    const container = document.createElement('div')
-    document.body.append(container)
-    const dispose = render(
-      () => <DecorationsView instance={instance(view, data.controller)} />,
-      container
+    changeSelect(container, 'Filter diagnostics by plugin', '')
+    changeSelect(container, 'Filter decoration type', 'inline')
+    expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(1)
+    expect(container.querySelector('[aria-label="Observed decorations"]')?.textContent).toContain(
+      'comments'
     )
-    try {
-      expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(100)
-      const firstRow = container.querySelector('[aria-label="Observed decorations"] li')
-      data.update({ events: [] })
-      expect(container.querySelector('[aria-label="Observed decorations"] li')).toBe(firstRow)
-      button(container, 'Show more').click()
-      expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(200)
-      button(container, 'Node views').click()
-      expect(
-        container.querySelector('[aria-label="Retained NodeView lifecycle counts"]')?.textContent
-      ).toContain('1 live')
-      expect(
-        container.querySelector('[aria-label="Selected NodeView lifecycle"]')?.textContent
-      ).toContain('Updates2')
+    button(container, 'Show positions in editor').click()
+    expect(document.querySelector('[data-prosemirror-decoration-overlay]')).not.toBeNull()
+    button(container, 'Node views').click()
+    expect(document.querySelector('[data-prosemirror-decoration-overlay]')).toBeNull()
+  } finally {
+    dispose()
+    view.destroy()
+  }
+  expect(data.listeners.size).toBe(0)
+})
 
-      data.update({
-        nodeViews: [{ ...nodeView, updates: 4, destroyed: true, destroys: 1, updatedAt: 3 }]
+it('stops an overlay after document replacement even before fresh diagnostics arrive', () => {
+  const view = createTestView(createTestState({ text: 'hello' }))
+  vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: 10, right: 10, top: 10, bottom: 30 })
+  const data = diagnostics({ decorations: [source('comments')] })
+  const [current, setCurrent] = createSignal(instance(view, data.controller))
+  const container = document.createElement('div')
+  document.body.append(container)
+  const dispose = render(() => <DecorationsView instance={current()} />, container)
+  try {
+    button(container, 'Show positions in editor').click()
+    expect(document.querySelector('[data-prosemirror-decoration-overlay]')).not.toBeNull()
+    view.updateState(view.state.apply(view.state.tr.insertText('x', 1)))
+    setCurrent({ ...current() })
+    expect(document.querySelector('[data-prosemirror-decoration-overlay]')).toBeNull()
+    expect(button(container, 'Show positions in editor').getAttribute('aria-pressed')).toBe('false')
+    expect(button(container, 'Show positions in editor').disabled).toBe(true)
+    data.update({ decorations: [source('comments')] })
+    expect(button(container, 'Show positions in editor').disabled).toBe(false)
+  } finally {
+    dispose()
+    view.destroy()
+  }
+})
+
+it('bounds rendered rows and reacts to NodeView lifecycle observations', () => {
+  const view = createTestView(createTestState({ text: 'hello' }))
+  const nodeView: DevtoolsNodeViewRecord = {
+    id: 1,
+    pluginKey: 'cards',
+    pluginLabel: 'Cards',
+    nodeType: 'paragraph',
+    position: 0,
+    createdAt: 1,
+    updatedAt: 2,
+    destroyed: false,
+    updates: 2,
+    destroys: 0,
+    totalDuration: 2,
+    lastDuration: 1,
+    error: null
+  }
+  const data = diagnostics({
+    decorations: [
+      source('many', {
+        ranges: Array.from({ length: 225 }, () => ({ from: 1, to: 2, kind: 'inline', spec: {} }))
       })
-      expect(
-        container.querySelector('[aria-label="Retained NodeView lifecycle counts"]')?.textContent
-      ).toContain('0 live')
-      expect(
-        container.querySelector('[aria-label="Selected NodeView lifecycle"]')?.textContent
-      ).toContain('Updates4')
-      expect(container.querySelector('[aria-label="Observed NodeViews"]')?.textContent).toContain(
-        'destroyed'
-      )
-    } finally {
-      dispose()
-      view.destroy()
-    }
+    ],
+    nodeViews: [nodeView]
   })
+  const container = document.createElement('div')
+  document.body.append(container)
+  const dispose = render(
+    () => <DecorationsView instance={instance(view, data.controller)} />,
+    container
+  )
+  try {
+    expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(100)
+    const firstRow = container.querySelector('[aria-label="Observed decorations"] li')
+    data.update({ events: [] })
+    expect(container.querySelector('[aria-label="Observed decorations"] li')).toBe(firstRow)
+    button(container, 'Show more').click()
+    expect(container.querySelectorAll('[aria-label="Observed decorations"] li')).toHaveLength(200)
+    button(container, 'Node views').click()
+    expect(
+      container.querySelector('[aria-label="Retained NodeView lifecycle counts"]')?.textContent
+    ).toContain('1 live')
+    expect(
+      container.querySelector('[aria-label="Selected NodeView lifecycle"]')?.textContent
+    ).toContain('Updates2')
+
+    data.update({
+      nodeViews: [{ ...nodeView, updates: 4, destroyed: true, destroys: 1, updatedAt: 3 }]
+    })
+    expect(
+      container.querySelector('[aria-label="Retained NodeView lifecycle counts"]')?.textContent
+    ).toContain('0 live')
+    expect(
+      container.querySelector('[aria-label="Selected NodeView lifecycle"]')?.textContent
+    ).toContain('Updates4')
+    expect(container.querySelector('[aria-label="Observed NodeViews"]')?.textContent).toContain(
+      'destroyed'
+    )
+  } finally {
+    dispose()
+    view.destroy()
+  }
 })
 
 describe('Decoration position overlays', () => {
   it('uses the editor ownerDocument, redraws on scroll, and removes listeners on teardown', () => {
     const iframe = document.createElement('iframe')
     document.body.append(iframe)
-    const target = iframe.contentDocument!
-    const host = iframe.contentWindow!
+    const target = required(iframe.contentDocument)
+    const host = required(iframe.contentWindow)
     const mount = target.createElement('div')
     target.body.append(mount)
-    const view = new EditorView(mount, { state: createTestState('hello') })
+    const view = new EditorView(mount, { state: createTestState({ text: 'hello' }) })
     const removeScroll = vi.spyOn(target, 'removeEventListener')
     const removeResize = vi.spyOn(host, 'removeEventListener')
     let callback: FrameRequestCallback | undefined
@@ -277,7 +277,7 @@ describe('Decoration position overlays', () => {
       callback = next
       return 1
     }
-    host.cancelAnimationFrame = vi.fn()
+    host.cancelAnimationFrame = vi.fn<typeof cancelAnimationFrame>()
     const coordinates = vi
       .spyOn(view, 'coordsAtPos')
       .mockReturnValue({ left: 10, right: 10, top: 20, bottom: 40 })
@@ -314,11 +314,11 @@ describe('Decoration position overlays', () => {
   })
 
   it('uses nodeDOM geometry and disposes invalid or changed-document ranges', () => {
-    const view = createTestView(createTestState('hello'))
-    const paragraph = view.dom.querySelector('p')!
+    const view = createTestView(createTestState({ text: 'hello' }))
+    const paragraph = required(view.dom.querySelector('p'))
     vi.spyOn(paragraph, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 30, 100, 25))
     const coordinates = vi.spyOn(view, 'coordsAtPos')
-    const unavailable = vi.fn()
+    const unavailable = vi.fn<() => void>()
     const cleanup = mountDecorationOverlay(view, { from: 0, to: 7, kind: 'node' }, unavailable)
     try {
       const marker = document.querySelector<HTMLElement>(

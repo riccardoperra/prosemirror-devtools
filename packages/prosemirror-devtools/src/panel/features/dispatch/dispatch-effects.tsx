@@ -3,9 +3,11 @@ import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 import type { TransactionRecord } from '../../../core/types'
 import { JsonTree } from '../../json-tree'
 import { useOptionalPanelContext } from '../../panel-provider'
-import { panelStyles } from '../../styles'
 import { Badge } from '../../ui/badge'
 import { readDispatchEffects } from './read-dispatch-effects'
+
+import dataStyles from '../../ui/data.module.css'
+import historyStyles from '../history/history.module.css'
 
 export function DispatchEffects(props: {
   record: TransactionRecord
@@ -18,11 +20,11 @@ export function DispatchEffects(props: {
   const [open, setOpen] = createSignal(false)
   return (
     <Show when={observations().length > 0}>
-      <section aria-label="Captured dispatch effects" class={panelStyles.pmDispatchEffects}>
+      <section aria-label="Captured dispatch effects" class={historyStyles.pmDispatchEffects}>
         <For each={observations()}>
           {({ effect }) => (
             <p>
-              <Show when={effect.badge}>{(badge) => <Badge tone="blue">{badge()}</Badge>}</Show>{' '}
+              <Show when={effect.badge}>{(badge) => <Badge tone="info">{badge()}</Badge>}</Show>{' '}
               <strong>{effect.label}</strong> {effect.text}
               <Show when={effect.note}>{(note) => <small>{note()}</small>}</Show>
             </p>
@@ -30,7 +32,7 @@ export function DispatchEffects(props: {
         </For>
         <Show when={props.showRaw}>
           <details
-            class={panelStyles.pmDisclosure}
+            class={dataStyles.pmDisclosure}
             onToggle={(event) => setOpen(event.currentTarget.open)}
           >
             <summary>Raw effect samples</summary>

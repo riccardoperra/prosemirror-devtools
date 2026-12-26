@@ -8,7 +8,10 @@ import { scaleBand, scaleLinear } from 'd3-scale'
 import { createMemo, type JSX } from 'solid-js'
 
 import type { PluginTimingGroup } from '../../../../performance/group-plugin-timings'
-import { cx, panelStyles } from '../../../styles'
+import { cx } from '../../../styles'
+
+import chartStyles from '../overview/chart.module.css'
+import costStyles from './cost.module.css'
 
 type PluginBarDatum = {
   key: string
@@ -35,7 +38,9 @@ export function PluginCostChart(props: PluginCostChartProps): JSX.Element {
       duration: group.duration,
       callCount: group.callCount,
       hookCount: group.hooks.length,
-      fill: index === 0 ? 'var(--pm-yellow)' : index === 1 ? 'var(--pm-accent)' : 'var(--pm-green)'
+      fill:
+        ['var(--prosemirror-devtools-warning)', 'var(--prosemirror-devtools-accent)'][index] ??
+        'var(--prosemirror-devtools-success)'
     }))
     const mark = barX(rows, {
       x: 'duration',
@@ -51,7 +56,7 @@ export function PluginCostChart(props: PluginCostChartProps): JSX.Element {
       y: 'pluginKey',
       text: (datum) => `${datum.duration < 0.01 ? '<0.01' : datum.duration.toFixed(2)} ms`,
       key: (datum) => `${datum.key}:label`,
-      fill: 'var(--pm-text)',
+      fill: 'var(--prosemirror-devtools-text)',
       fontSize: 9,
       fontWeight: 700,
       anchor: 'start',
@@ -103,7 +108,7 @@ export function PluginCostChart(props: PluginCostChartProps): JSX.Element {
   })
 
   return (
-    <div class={cx(panelStyles.pmTanstackChart, panelStyles.pmPluginCostChart)}>
+    <div class={cx(chartStyles.pmTanstackChart, costStyles.pmPluginCostChart)}>
       <Chart
         ariaDescription="Plugins sorted from the largest full synchronous cost to the smallest."
         ariaLabel="Plugin cost ranking"

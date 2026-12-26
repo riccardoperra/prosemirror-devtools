@@ -9,6 +9,7 @@ import {
   from,
   onCleanup,
   useContext,
+  untrack,
   type Accessor,
   type JSX
 } from 'solid-js'
@@ -29,11 +30,11 @@ import type {
   InspectionTarget
 } from '../inspection/types'
 import type { DispatchPresenters } from './features/dispatch/read-dispatch-effects'
+import { usePanelDocument } from './hooks/use-panel-document'
 import { useResolvedTheme } from './hooks/use-resolved-theme'
 import type { ResolvedPanelDefinition, ResolvedPanelGroup } from './panel-registry'
 import type { PanelDensity } from './panel.types'
 import { createHostDataAccess } from './store/host-data-access'
-import { ensurePanelStyles } from './styles'
 
 export type PanelInspectionMoment =
   | { kind: 'live' }
@@ -136,28 +137,39 @@ export interface PanelProviderProps {
   children: JSX.Element
 }
 
-export function PanelProvider(props: PanelProviderProps): JSX.Element {
-  createEffect(() => ensurePanelStyles(props.styleTarget))
-
-  const [uncontrolledActivePanel, setUncontrolledActivePanel] = createSignal(props.defaultPanel)
-  const [themePreference, setThemePreference] = createSignal({
-    source: props.theme,
-    value: props.theme
-  })
-  const density = (): PanelDensity => 'compact'
-  const panelId = createUniqueId()
-  const ownerDocument = (): Document => props.styleTarget ?? document
-  const themeChoice = createMemo(() => {
-    const preference = themePreference()
-    return preference.source === props.theme ? preference.value : props.theme
-  })
-  const resolvedTheme = useResolvedTheme(themeChoice, ownerDocument)
+function useNavigation(props: PanelProviderProps): PanelNavigation {
+  const [uncontrolledActivePanel, setUncontrolledActivePanel] = createSignal(
+    untrack(() => props.defaultPanel)
+  )
   const panels = createMemo(() => props.groups.flatMap((group) => group.panels))
   const activePanel = createMemo(() => {
     const requested = props.activePanel ?? uncontrolledActivePanel()
     return panels().some(({ id }) => id === requested) ? requested : (panels()[0]?.id ?? '')
   })
-  const dataAccess = createHostDataAccess(props.store)
+  const selectPanel = (nextPanelId: string): void => {
+    if (!panels().some(({ id }) => id === nextPanelId)) {
+      throw new Error(`Cannot select unknown devtools panel "${nextPanelId}".`)
+    }
+    if (props.activePanel === undefined) setUncontrolledActivePanel(nextPanelId)
+    props.onActivePanelChange?.(nextPanelId)
+  }
+
+  return {
+    activePanel,
+    groups: () => props.groups,
+    panels,
+    selectPanel
+  }
+}
+
+export function PanelProvider(props: PanelProviderProps): JSX.Element {
+  const navigation = useNavigation(props)
+  const { selectPanel } = navigation
+  const panelId = createUniqueId()
+  const ownerDocument = usePanelDocument(() => props.styleTarget)
+  const appearance = useAppearance(props, ownerDocument)
+  const store = untrack(() => props.store)
+  const dataAccess = createHostDataAccess(store)
   onCleanup(dataAccess.dispose)
   const instance = from(
     (setValue) =>
@@ -184,17 +196,17 @@ export function PanelProvider(props: PanelProviderProps): JSX.Element {
     const current = instance()
     const point = moment()
     if (!current) return undefined
-    return point.kind === 'live'
-      ? current.transactions.at(-1)
-      : current.view === point.view &&
-          (point.target === null ||
-            point.target.generation === current.inspection?.target.generation)
-        ? current.transactions.find(
-            (record) => record.id === point.id && record.sessionId === point.sessionId
-          )
-        : undefined
+    if (point.kind === 'live') return current.transactions.at(-1)
+    if (
+      current.view !== point.view ||
+      (point.target && point.target.generation !== current.inspection?.target.generation)
+    )
+      return undefined
+    return current.transactions.find(
+      (record) => record.id === point.id && record.sessionId === point.sessionId
+    )
   })
-  const client = createProseMirrorInspectionClient({ store: props.store })
+  const client = createProseMirrorInspectionClient({ store })
   const target = createMemo(() => {
     const point = moment()
     return point.kind === 'transaction'
@@ -213,8 +225,11 @@ export function PanelProvider(props: PanelProviderProps): JSX.Element {
     const selected = target()
     const current = moment()
     if (!selected) return undefined
-    if (current.kind === 'live') queryRevision()
-    else transaction()
+    if (current.kind === 'live') {
+      queryRevision()
+    } else {
+      transaction()
+    }
     return client.pin({
       target: selected,
       at:
@@ -224,32 +239,6 @@ export function PanelProvider(props: PanelProviderProps): JSX.Element {
     })
   })
 
-  const cycleTheme = (): void => {
-    setThemePreference((current) => {
-      const value = current.source === props.theme ? current.value : props.theme
-      return { source: props.theme, value: nextTheme(value) }
-    })
-  }
-  const selectPanel = (nextPanelId: string): void => {
-    if (!panels().some(({ id }) => id === nextPanelId)) {
-      throw new Error(`Cannot select unknown devtools panel "${nextPanelId}".`)
-    }
-    if (props.activePanel === undefined) setUncontrolledActivePanel(nextPanelId)
-    props.onActivePanelChange?.(nextPanelId)
-  }
-
-  const navigation: PanelNavigation = {
-    activePanel,
-    groups: () => props.groups,
-    panels,
-    selectPanel
-  }
-  const appearance: PanelAppearance = {
-    themeChoice,
-    resolvedTheme,
-    density,
-    cycleTheme
-  }
   const meta: PanelMeta = {
     ownerDocument,
     panelId,
@@ -269,9 +258,9 @@ export function PanelProvider(props: PanelProviderProps): JSX.Element {
     read(query, limits) {
       const pinned = readPoint()
       if (!pinned) return undefined
-      return pinned.kind === 'available'
-        ? client.read({ point: pinned.value, query, ...(limits ? { limits } : {}) })
-        : pinned
+      if (pinned.kind !== 'available') return pinned
+      const request = { point: pinned.value, query }
+      return client.read(limits ? { ...request, limits } : request)
     },
     followLive: () => setMoment({ kind: 'live' }),
     selectTransaction(request) {
@@ -347,4 +336,28 @@ export function usePanelInspection(): PanelInspectionContext {
 
 export function useOptionalPanelInspection(): PanelInspectionContext | undefined {
   return useContext(PanelContext)?.inspection
+}
+
+function useAppearance(
+  props: PanelProviderProps,
+  ownerDocument: Accessor<Document>
+): PanelAppearance {
+  const initialTheme = untrack(() => props.theme)
+  const [themePreference, setThemePreference] = createSignal({
+    source: initialTheme,
+    value: initialTheme
+  })
+  const density = (): PanelDensity => 'comfortable'
+  const themeChoice = createMemo(() => {
+    const preference = themePreference()
+    return preference.source === props.theme ? preference.value : props.theme
+  })
+  const resolvedTheme = useResolvedTheme(themeChoice, ownerDocument)
+  const cycleTheme = (): void => {
+    setThemePreference((current) => {
+      const value = current.source === props.theme ? current.value : props.theme
+      return { source: props.theme, value: nextTheme(value) }
+    })
+  }
+  return { themeChoice, resolvedTheme, density, cycleTheme }
 }

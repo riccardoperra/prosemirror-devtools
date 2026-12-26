@@ -6,7 +6,7 @@ import {
   type ProseMirrorDevtoolsRegistrationOptions
 } from '../../core/registration-manager'
 
-export interface UseProseMirrorDevtoolsOptions extends ProseMirrorDevtoolsRegistrationOptions {}
+export type UseProseMirrorDevtoolsOptions = ProseMirrorDevtoolsRegistrationOptions
 
 export function useProseMirrorDevtools(
   view: MaybeRef<EditorView | null | undefined>,

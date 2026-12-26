@@ -22,8 +22,8 @@ import type { DevtoolsExtension } from '../src/core/extensions'
 function createPanelFixture() {
   const host = document.createElement('div')
   document.body.append(host)
-  const dispose = vi.fn()
-  const mountPanel = vi.fn(() => dispose)
+  const dispose = vi.fn<() => void>()
+  const mountPanel = vi.fn<() => typeof dispose>(() => dispose)
   const extensions: DevtoolsExtension[] = [
     {
       id: 'adapter-test',

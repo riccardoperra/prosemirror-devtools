@@ -1,4 +1,4 @@
-import { createEffect, type Accessor } from 'solid-js'
+import { createEffect, onCleanup, type Accessor } from 'solid-js'
 
 function revealTab(element: HTMLButtonElement | undefined): void {
   const tabList = element?.parentElement
@@ -9,7 +9,6 @@ function revealTab(element: HTMLButtonElement | undefined): void {
     tabRect.width > listRect.width || tabRect.left < listRect.left
       ? tabRect.left - listRect.left
       : Math.max(0, tabRect.right - listRect.right)
-  // Scroll only the tab strip, without moving the editor or its hosting page.
   if (offset !== 0) tabList.scrollLeft += offset
 }
 
@@ -28,14 +27,23 @@ export function useTabList({
   const tabRefs = new Map<string, HTMLButtonElement>()
 
   const registerTab = (panelId: string, element: HTMLButtonElement | null): void => {
-    if (element) tabRefs.set(panelId, element)
-    else tabRefs.delete(panelId)
+    if (element) {
+      tabRefs.set(panelId, element)
+    } else {
+      tabRefs.delete(panelId)
+    }
   }
 
   createEffect(() => {
-    // Registry updates can move an already selected extension out of view.
     tabs()
-    revealTab(tabRefs.get(activeId()))
+    const active = tabRefs.get(activeId())
+    const list = active?.parentElement
+    revealTab(active)
+    const Observer = list?.ownerDocument.defaultView?.ResizeObserver
+    if (!list || !Observer) return
+    const observer = new Observer(() => revealTab(active))
+    observer.observe(list)
+    onCleanup(() => observer.disconnect())
   })
 
   const handleKeyDown = (event: KeyboardEvent): void => {
@@ -45,18 +53,14 @@ export function useTabList({
     const focusedIndex = currentTabs.findIndex(({ id }) => tabRefs.get(id) === event.target)
     const currentIndex =
       focusedIndex >= 0 ? focusedIndex : currentTabs.findIndex(({ id }) => id === activeId())
-    let nextIndex: number | null = null
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      const currentElement = tabRefs.get(currentTabs[currentIndex]?.id ?? '')
-      const direction =
-        currentElement?.ownerDocument.defaultView?.getComputedStyle(currentElement).direction
-      const forward = (event.key === 'ArrowRight') !== (direction === 'rtl')
-      nextIndex = (currentIndex + (forward ? 1 : -1) + currentTabs.length) % currentTabs.length
-    }
-    if (event.key === 'Home') nextIndex = 0
-    if (event.key === 'End') nextIndex = currentTabs.length - 1
-    if (nextIndex == null) return
-
+    const elementAtIndex = tabRefs.get(currentTabs[currentIndex]?.id ?? '')
+    const nextIndex = tabIndexForKey({
+      element: elementAtIndex,
+      key: event.key,
+      currentIndex,
+      length: currentTabs.length
+    })
+    if (nextIndex === undefined) return
     event.preventDefault()
     const nextTab = currentTabs[nextIndex]
     if (!nextTab) return
@@ -67,4 +71,23 @@ export function useTabList({
   }
 
   return { handleKeyDown, registerTab }
+}
+
+function tabIndexForKey({
+  element,
+  key,
+  currentIndex,
+  length
+}: {
+  element: HTMLButtonElement | undefined
+  key: string
+  currentIndex: number
+  length: number
+}): number | undefined {
+  if (key === 'Home') return 0
+  if (key === 'End') return length - 1
+  if (key !== 'ArrowRight' && key !== 'ArrowLeft') return undefined
+  const direction = element?.ownerDocument.defaultView?.getComputedStyle(element).direction
+  const forward = (key === 'ArrowRight') !== (direction === 'rtl')
+  return (currentIndex + (forward ? 1 : -1) + length) % length
 }

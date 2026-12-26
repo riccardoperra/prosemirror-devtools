@@ -13,7 +13,7 @@ import type { UseProseMirrorDevtoolsOptions } from './use-prosemirror-devtools'
 export const ProseMirrorDevtoolsPanelNoOp = defineComponent({
   name: 'ProseMirrorDevtoolsPanelNoOp',
   setup: () => () => null
-}) as unknown as DefineComponent<ProseMirrorDevtoolsVueInit, {}, unknown>
+}) as unknown as DefineComponent<ProseMirrorDevtoolsVueInit, Record<never, never>, unknown>
 
 export function createProseMirrorDevtoolsPluginNoOp(
   options: CreateProseMirrorDevtoolsVuePluginOptions = {}

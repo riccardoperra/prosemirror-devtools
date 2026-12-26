@@ -11,7 +11,7 @@ import { render } from 'solid-js/web'
 
 import { ProseMirrorDevtoolsPanel } from '../panel/panel'
 import type { ProseMirrorDevtoolsPanelProps } from '../panel/panel.types'
-import { resolveProseMirrorDevtoolsPanelProps } from './panel-props'
+import { resolveProseMirrorDevtoolsPanelProps, equalPanelProps } from './panel-props'
 import type { ProseMirrorDevtoolsAdapterPanelProps } from './types'
 
 function normalizeMountProps(props: unknown): ProseMirrorDevtoolsAdapterPanelProps | undefined {
@@ -55,9 +55,7 @@ export class ProseMirrorDevtoolsCore {
     resolveProps: Accessor<ProseMirrorDevtoolsPanelProps | null>
   ): void {
     this.mountView(element, () => {
-      // Resolve inside the Solid owner so accessor-backed host props remain
-      // reactive. Updating appearance must not reset navigation or inspectors.
-      const panelProps = createMemo(resolveProps)
+      const panelProps = createMemo(resolveProps, undefined, { equals: equalPanelProps })
       return createComponent(Show, {
         keyed: true,
         get when() {

@@ -1,18 +1,19 @@
 import { Show, type JSX } from 'solid-js'
 
-import { panelStyles } from '../../styles'
 import type { DispatchHeadline, StepSummary } from './summarize-dispatch'
+
+import fieldStyles from '../../ui/field.module.css'
 
 /** A step in words. Inline, so a row can truncate it with an ellipsis. */
 export function StepLine(props: { step: StepSummary }): JSX.Element {
   return (
-    <span class={panelStyles.pmStepLine}>
-      <span class={panelStyles.pmStepAction}>{props.step.action}</span>
+    <span class={fieldStyles.pmStepLine}>
+      <span class={fieldStyles.pmStepAction}>{props.step.action}</span>
       <Show when={props.step.subject}>
         {(subject) => (
           <>
             {' '}
-            <span class={panelStyles.pmStepSubject}>{subject()}</span>
+            <span class={fieldStyles.pmStepSubject}>{subject()}</span>
           </>
         )}
       </Show>
@@ -20,7 +21,7 @@ export function StepLine(props: { step: StepSummary }): JSX.Element {
         {(at) => (
           <>
             {' '}
-            <span class={panelStyles.pmStepAt}>{at()}</span>
+            <span class={fieldStyles.pmStepAt}>{at()}</span>
           </>
         )}
       </Show>
@@ -34,8 +35,8 @@ export function DispatchHeadlineText(props: { headline: DispatchHeadline }): JSX
       <Show
         when={props.headline.step}
         fallback={
-          <span class={panelStyles.pmStepLine}>
-            <span class={panelStyles.pmStepAction}>{props.headline.title}</span>
+          <span class={fieldStyles.pmStepLine}>
+            <span class={fieldStyles.pmStepAction}>{props.headline.title}</span>
           </span>
         }
       >
@@ -43,7 +44,7 @@ export function DispatchHeadlineText(props: { headline: DispatchHeadline }): JSX
       </Show>
       <Show when={props.headline.more > 0}>
         {' '}
-        <span class={panelStyles.pmStepAt}>+{props.headline.more} more</span>
+        <span class={fieldStyles.pmStepAt}>+{props.headline.more} more</span>
       </Show>
     </>
   )

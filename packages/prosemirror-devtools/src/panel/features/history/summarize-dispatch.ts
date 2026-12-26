@@ -47,7 +47,6 @@ function topLevelNames(slice: Slice): string {
   return unique.length > 3 ? `${unique.slice(0, 3).join(', ')}…` : unique.join(', ')
 }
 
-/** The inserted content: its text when it is text, else the node types it adds. */
 function describeSlice(slice: Slice): string {
   const text = slice.content.textBetween(0, slice.content.size, '\n', '￼')
   let inline = true
@@ -68,7 +67,6 @@ function readSlice(json: unknown, doc: ProseMirrorNode | null): Slice | null {
   }
 }
 
-/** The text in a slice's JSON, for records whose documents are no longer available. */
 function jsonText(json: unknown): string | null {
   let text = ''
   const visit = (value: unknown): void => {
@@ -90,14 +88,36 @@ function preview(value: unknown): string {
   if (typeof value === 'string') return quote(value)
   try {
     const text = JSON.stringify(value)
-    return text === undefined
-      ? String(value)
-      : text.length > MAX_TEXT
-        ? `${text.slice(0, MAX_TEXT)}…`
-        : text
+    if (text === undefined) return String(value)
+    return text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT)}…` : text
   } catch {
     return String(value)
   }
+}
+
+function deletion(doc: ProseMirrorNode | null, from: number, to: number): StepSummary {
+  const base = { stepType: 'replace' }
+  const removed = textBetween(doc, from, to)
+  if (doc && from < to) {
+    const $from = doc.resolve(from)
+    const $to = doc.resolve(to)
+    if (!$from.sameParent($to) && doc.textBetween(from, to, '', '￼') === '') {
+      return { ...base, action: 'join', subject: $from.parent.type.name, at: `at ${from}` }
+    }
+  }
+  return {
+    ...base,
+    action: 'delete',
+    subject: removed ? quote(removed) : null,
+    at: range(from, to)
+  }
+}
+
+function splitSubject(slice: Slice): string | undefined {
+  if (slice.openStart === 0 || slice.openEnd === 0 || slice.content.childCount !== 2)
+    return undefined
+  if (slice.content.textBetween(0, slice.content.size) !== '') return undefined
+  return slice.content.firstChild?.type.name
 }
 
 function summarizeReplace(json: StepJSON, doc: ProseMirrorNode | null): StepSummary {
@@ -105,25 +125,10 @@ function summarizeReplace(json: StepJSON, doc: ProseMirrorNode | null): StepSumm
   const to = num(json.to) ?? from
   const slice = json.slice ? readSlice(json.slice, doc) : Slice.empty
   const hasContent = json.slice !== undefined && (slice === null || slice.size > 0)
-  const removed = textBetween(doc, from, to)
+
   const base = { stepType: 'replace' }
 
-  if (!hasContent) {
-    if (doc && from < to) {
-      const $from = doc.resolve(from)
-      const $to = doc.resolve(to)
-      // Only block boundaries in between: joining two blocks, as Backspace at a block start does.
-      if (!$from.sameParent($to) && doc.textBetween(from, to, '', '￼') === '') {
-        return { ...base, action: 'join', subject: $from.parent.type.name, at: `at ${from}` }
-      }
-    }
-    return {
-      ...base,
-      action: 'delete',
-      subject: removed ? quote(removed) : null,
-      at: range(from, to)
-    }
-  }
+  if (!hasContent) return deletion(doc, from, to)
   if (!slice)
     return {
       ...base,
@@ -131,22 +136,11 @@ function summarizeReplace(json: StepJSON, doc: ProseMirrorNode | null): StepSumm
       subject: jsonText(json.slice),
       at: range(from, to)
     }
-  if (
-    from === to &&
-    slice.openStart > 0 &&
-    slice.openEnd > 0 &&
-    slice.content.childCount === 2 &&
-    slice.content.textBetween(0, slice.content.size) === ''
-  ) {
-    return {
-      ...base,
-      action: 'split',
-      subject: slice.content.firstChild!.type.name,
-      at: `at ${from}`
-    }
-  }
+  const subject = from === to ? splitSubject(slice) : undefined
+  if (subject) return { ...base, action: 'split', subject, at: `at ${from}` }
   if (from === to)
     return { ...base, action: 'insert', subject: describeSlice(slice), at: `at ${from}` }
+  const removed = textBetween(doc, from, to)
   return {
     ...base,
     action: 'replace',
@@ -155,33 +149,50 @@ function summarizeReplace(json: StepJSON, doc: ProseMirrorNode | null): StepSumm
   }
 }
 
+function nodeTypeAt(doc: ProseMirrorNode | null, pos: number | null): string | undefined {
+  if (!doc || pos === null || pos < 0 || pos > doc.content.size) return undefined
+  return doc.nodeAt(pos)?.type.name
+}
+
+function gapRange(json: StepJSON, from: number, to: number) {
+  return { gapFrom: num(json.gapFrom) ?? from, gapTo: num(json.gapTo) ?? to }
+}
+
+function wrapsSingleNode(slice: Slice | null) {
+  return slice?.content.childCount === 1 ? slice.content.firstChild : null
+}
+
 function summarizeReplaceAround(json: StepJSON, doc: ProseMirrorNode | null): StepSummary {
   const from = num(json.from) ?? 0
   const to = num(json.to) ?? from
-  const gapFrom = num(json.gapFrom) ?? from
-  const gapTo = num(json.gapTo) ?? to
+  const { gapFrom, gapTo } = gapRange(json, from, to)
   const slice = json.slice ? readSlice(json.slice, doc) : null
   const base = { stepType: 'replaceAround', at: range(from, to) }
   const first = slice?.content.firstChild
-  if (gapFrom === from + 1 && gapTo === to - 1 && first && slice.content.childCount === 1) {
-    const old = doc?.nodeAt(from)?.type.name
+  const replacement = gapFrom === from + 1 && gapTo === to - 1 ? wrapsSingleNode(slice) : null
+  if (replacement) {
+    const old = nodeTypeAt(doc, from)
     return {
       ...base,
       action: 'change',
-      subject: old ? `${old} → ${first.type.name}` : first.type.name
+      subject: old ? `${old} → ${replacement.type.name}` : replacement.type.name
     }
   }
   if (gapFrom === from && gapTo === to && first)
     return { ...base, action: 'wrap in', subject: first.type.name }
   if (gapFrom > from || gapTo < to) {
-    const parent = doc && from <= doc.content.size ? doc.nodeAt(from)?.type.name : undefined
+    const parent = nodeTypeAt(doc, from)
     return { ...base, action: 'lift', subject: parent ? `out of ${parent}` : null }
   }
   return { ...base, action: 'replace around', subject: null }
 }
 
+function readStep(json: unknown): StepJSON {
+  return json && typeof json === 'object' ? (json as StepJSON) : {}
+}
+
 export function summarizeStep(json: unknown, doc: ProseMirrorNode | null): StepSummary {
-  const step = (json && typeof json === 'object' ? json : {}) as StepJSON
+  const step = readStep(json)
   const stepType = typeof step.stepType === 'string' ? step.stepType : 'unknown'
   const from = num(step.from)
   const to = num(step.to)
@@ -208,7 +219,7 @@ export function summarizeStep(json: unknown, doc: ProseMirrorNode | null): StepS
         at: range(pos, null)
       }
     case 'attr': {
-      const node = doc && pos !== null ? doc.nodeAt(pos)?.type.name : undefined
+      const node = nodeTypeAt(doc, pos)
       return {
         stepType,
         action: 'set',

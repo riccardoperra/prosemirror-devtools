@@ -1,9 +1,11 @@
 import { Show, type JSX } from 'solid-js'
 
 import { usePanelInspection } from '../panel-provider'
-import { panelStyles } from '../styles'
 import { Badge } from '../ui/badge'
+import { action } from '../ui/controls'
 import { ViewSwitch } from '../ui/view-switch'
+
+import contextStyles from '../features/inspector/context.module.css'
 
 export function InspectionToolbar(): JSX.Element {
   const inspection = usePanelInspection()
@@ -15,8 +17,8 @@ export function InspectionToolbar(): JSX.Element {
   return (
     <Show when={historical()}>
       {(moment) => (
-        <div class={panelStyles.pmInspectionToolbar} aria-label="Inspection context">
-          <Badge tone={inspection.transaction() ? 'blue' : 'yellow'}>
+        <div class={contextStyles.pmInspectionToolbar} aria-label="Inspection context">
+          <Badge tone={inspection.transaction() ? 'info' : 'warning'}>
             Dispatch #{moment().id} · {moment().phase}
           </Badge>
           <Show when={!inspection.transaction()}>
@@ -38,7 +40,7 @@ export function InspectionToolbar(): JSX.Element {
             ]}
             value={moment().phase}
           />
-          <button type="button" class={panelStyles.pmButton} onClick={inspection.followLive}>
+          <button type="button" {...action} onClick={inspection.followLive}>
             Follow live
           </button>
         </div>

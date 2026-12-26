@@ -30,7 +30,7 @@ afterEach(() => {
 
 function setup(panel: string) {
   const store = createProseMirrorDevtoolsStore()
-  const initial = createTestState('hello')
+  const initial = createTestState({ text: 'hello' })
   const counter = new Plugin({
     key: new PluginKey('counter'),
     state: { init: () => 0, apply: (_transaction, value) => value + 1 }
@@ -78,36 +78,44 @@ function setup(panel: string) {
 }
 
 describe('controlled model panel reads', () => {
-  it.each(['state', 'selection', 'schema', 'plugins'])(
-    'updates %s before the rendered view commits',
-    (panel) => {
-      const fixture = setup(panel)
-      try {
-        fixture.update()
-        expect(fixture.view.state.doc.textContent).toBe('hello')
-        if (panel === 'state') {
-          expect(fixture.host.textContent).toContain('6 chars')
-          expect(fixture.host.querySelector('[data-node-type="text"]')?.textContent).toContain(
-            '"hello!"'
-          )
-        } else if (panel === 'selection') {
-          expect(
-            fixture.host.querySelector('[aria-label="Cursor position"]')?.textContent
-          ).toContain('pos 7')
-        } else if (panel === 'schema') {
-          expect(
-            fixture.host.querySelector<HTMLInputElement>(
-              '[aria-label="Schema inspection position"]'
-            )?.value
-          ).toBe('7')
-        } else {
-          expect(fixture.host.querySelector('.pm-json-number')?.textContent).toBe('1')
-        }
-      } finally {
-        fixture.cleanup()
+  it.each([
+    {
+      panel: 'state',
+      read(host: HTMLElement) {
+        expect(host.textContent).toContain('6 chars')
+        expect(host.querySelector('[data-node-type="text"]')?.textContent).toContain('"hello!"')
+      }
+    },
+    {
+      panel: 'selection',
+      read(host: HTMLElement) {
+        expect(host.querySelector('[aria-label="Cursor position"]')?.textContent).toContain('pos 7')
+      }
+    },
+    {
+      panel: 'schema',
+      read(host: HTMLElement) {
+        expect(
+          host.querySelector<HTMLInputElement>('[aria-label="Schema inspection position"]')?.value
+        ).toBe('7')
+      }
+    },
+    {
+      panel: 'plugins',
+      read(host: HTMLElement) {
+        expect(host.querySelector('.pm-json-number')?.textContent).toBe('1')
       }
     }
-  )
+  ])('updates $panel before the rendered view commits', ({ panel, read }) => {
+    const fixture = setup(panel)
+    try {
+      fixture.update()
+      expect(fixture.view.state.doc.textContent).toBe('hello')
+      read(fixture.host)
+    } finally {
+      fixture.cleanup()
+    }
+  })
 
   it('invalidates restore previews and refuses actions until the view commits', () => {
     const fixture = setup('snapshots')

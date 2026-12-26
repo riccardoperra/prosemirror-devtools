@@ -32,8 +32,11 @@ export function createReactProseMirrorDevtools({
     view,
     sessionId: session.sessionId,
     record(transaction, apply) {
-      if (session.active) recorder.record(transaction, apply)
-      else apply()
+      if (session.active) {
+        recorder.record(transaction, apply)
+      } else {
+        apply()
+      }
     },
     dispose: () => session.dispose()
   }

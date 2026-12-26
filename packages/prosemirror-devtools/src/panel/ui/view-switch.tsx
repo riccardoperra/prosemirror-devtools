@@ -1,6 +1,10 @@
+import { segment, segmentedControlStyleProps, list } from '@codeui/styles/segmentedcontrol'
 import { Index, type JSX } from 'solid-js'
 
-import { panelStyles } from '../styles'
+import { cx } from '../styles'
+
+import panelStyles from '../panel.module.css'
+import navigationStyles from '../shell/navigation.module.css'
 
 export interface ViewSwitchOption<T extends string> {
   readonly value: T
@@ -21,22 +25,25 @@ export function ViewSwitch<T extends string>(props: {
   disabled?: boolean
 }): JSX.Element {
   return (
-    <div aria-label={props.label} class={panelStyles.pmViewSwitch} role="group">
-      {/* Index keeps each button node stable while labels such as counts change. */}
-      <Index each={props.options}>
-        {(option) => (
-          <button
-            aria-label={option().ariaLabel}
-            aria-pressed={props.value === option().value}
-            class={panelStyles.pmViewSwitchOption}
-            disabled={props.disabled}
-            onClick={() => props.onChange(option().value)}
-            type="button"
-          >
-            {option().label}
-          </button>
-        )}
-      </Index>
+    <div {...segmentedControlStyleProps({ size: 'xs', class: cx(panelStyles.pmViewSwitch) })}>
+      <div aria-label={props.label} class={list} role="group">
+        <Index each={props.options}>
+          {(option) => (
+            <button
+              aria-label={option().ariaLabel}
+              aria-pressed={props.value === option().value}
+              class={cx(segment, navigationStyles.pmSegment)}
+              data-selected={props.value === option().value ? '' : undefined}
+              data-disabled={props.disabled ? '' : undefined}
+              disabled={props.disabled}
+              onClick={() => props.onChange(option().value)}
+              type="button"
+            >
+              {option().label}
+            </button>
+          )}
+        </Index>
+      </div>
     </div>
   )
 }

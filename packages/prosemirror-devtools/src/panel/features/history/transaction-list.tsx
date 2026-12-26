@@ -3,12 +3,18 @@ import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
 import type { TransactionRecord } from '../../../core/types'
 import { formatDateTime, formatMs, formatTime } from '../../formatters'
 import { useOptionalPanelContext } from '../../panel-provider'
-import { cx, panelStyles } from '../../styles'
+import { cx } from '../../styles'
 import { Badge } from '../../ui/badge'
+import { action } from '../../ui/controls'
+import * as ui from '../../ui/layout'
 import { readDispatchEffects } from '../dispatch/read-dispatch-effects'
 import { TransactionBadges } from '../dispatch/transaction-badges'
 import { DispatchHeadlineText } from './step-line'
 import { summarizeDispatch } from './summarize-dispatch'
+
+import rowStyles from '../../ui/rows.module.css'
+import surfaceStyles from '../../ui/surfaces.module.css'
+import historyStyles from './history.module.css'
 
 const HISTORY_PAGE_SIZE = 200
 
@@ -30,18 +36,18 @@ export function TransactionList(props: TransactionListProps): JSX.Element {
 
   return (
     <div
-      class={panelStyles.pmHistoryList}
+      {...ui.historyList}
       style={{ '--pm-history-id-width': `${idColumnWidth()}ch` } as JSX.CSSProperties}
     >
-      <div class={panelStyles.pmPaneHeader}>
-        <span class={panelStyles.pmPaneTitle}>Dispatches</span>
+      <div {...ui.panelHeading}>
+        <span {...ui.sectionTitle}>Dispatches</span>
         <Badge>{props.records.length}</Badge>
-        <span class={panelStyles.pmSpacer} />
-        <button class={panelStyles.pmButton} onClick={props.onClear} type="button">
+        <span class={surfaceStyles.pmSpacer} />
+        <button {...action} onClick={() => props.onClear()} type="button">
           Clear
         </button>
       </div>
-      <ul class={panelStyles.pmList}>
+      <ul class={rowStyles.pmList}>
         <For each={newestFirst()}>
           {(record) => {
             const headline = createMemo(() => summarizeDispatch(record))
@@ -59,18 +65,18 @@ export function TransactionList(props: TransactionListProps): JSX.Element {
                     ...effects().map(({ effect }) => `${effect.badge ?? ''} ${effect.listLabel}`)
                   ].join('. ')}
                   aria-pressed={props.selectedId === record.id}
-                  class={cx(panelStyles.pmListRow, panelStyles.pmHistoryRow)}
+                  class={cx(rowStyles.pmListRow, historyStyles.pmHistoryRow)}
                   onClick={() => props.onSelect(record.id)}
                   type="button"
                 >
-                  <span class={panelStyles.pmTransactionTime}>#{record.id}</span>
-                  <span class={panelStyles.pmRowStack}>
-                    <span class={panelStyles.pmRowTitle} title={headline().title}>
+                  <span class={historyStyles.pmTransactionTime}>#{record.id}</span>
+                  <span class={historyStyles.pmHistoryCopy}>
+                    <span {...ui.rowTitle} title={headline().title}>
                       <DispatchHeadlineText headline={headline()} />
                     </span>
-                    <span class={panelStyles.pmRowDetail}>
+                    <span {...ui.metadata}>
                       <time
-                        class={panelStyles.pmHistoryTimestamp}
+                        class={historyStyles.pmHistoryTimestamp}
                         dateTime={new Date(record.timestamp).toISOString()}
                         title={formatDateTime(record.timestamp)}
                       >
@@ -79,16 +85,16 @@ export function TransactionList(props: TransactionListProps): JSX.Element {
                       · {formatMs(record.totalDuration)}
                     </span>
                   </span>
-                  <span class={panelStyles.pmHistoryBadges}>
+                  <span class={historyStyles.pmHistoryBadges}>
                     <TransactionBadges record={record} />
                   </span>
                   <Show when={effects().length > 0}>
-                    <span class={panelStyles.pmHistoryEffects}>
+                    <span class={historyStyles.pmHistoryEffects}>
                       <For each={effects()}>
                         {({ effect }) => (
                           <span>
                             <Show when={effect.badge}>
-                              {(badge) => <Badge tone="blue">{badge()}</Badge>}
+                              {(badge) => <Badge tone="info">{badge()}</Badge>}
                             </Show>{' '}
                             {effect.listLabel}
                           </span>
@@ -104,13 +110,13 @@ export function TransactionList(props: TransactionListProps): JSX.Element {
         <Show when={hiddenCount() > 0}>
           <li>
             <button
-              class={panelStyles.pmListRow}
+              class={rowStyles.pmListRow}
               onClick={() => setVisibleCount((count) => count + HISTORY_PAGE_SIZE)}
               type="button"
             >
-              <span class={panelStyles.pmRowMain}>
-                <span class={panelStyles.pmRowTitle}>Show older dispatches</span>
-                <span class={panelStyles.pmRowDetail}>{hiddenCount()} not rendered</span>
+              <span class={rowStyles.pmRowMain}>
+                <span {...ui.rowTitle}>Show older dispatches</span>
+                <span {...ui.metadata}>{hiddenCount()} not rendered</span>
               </span>
             </button>
           </li>

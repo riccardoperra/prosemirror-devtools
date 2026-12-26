@@ -9,6 +9,7 @@ import {
 } from '../src/adapters/panel-props'
 import { resolveProseMirrorDevtoolsSolidProps } from '../src/adapters/solid/panel'
 import { activeViewTab } from './helpers'
+import { required } from './required'
 
 describe('adapter panel props', () => {
   it('mounts and disposes the shared Solid panel core', () => {
@@ -62,7 +63,7 @@ describe('adapter panel props', () => {
       (tab) => tab.textContent === 'Schema'
     )
     expect(schemaTab).toBeDefined()
-    schemaTab!.click()
+    required(schemaTab).click()
 
     core.update({ theme: 'light' })
     expect(activeViewTab(element)?.textContent).toBe('Schema')

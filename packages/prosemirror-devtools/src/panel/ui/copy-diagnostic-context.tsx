@@ -1,6 +1,12 @@
+import { fieldStyleProps } from '@codeui/styles/field'
 import { createSignal, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from '../styles'
+import { cx } from '../styles'
+import { action } from './controls'
+
+import contextStyles from '../features/inspector/context.module.css'
+
+const diagnosticField = fieldStyleProps({ class: cx(contextStyles.pmDiagnosticContextText) })
 
 export function CopyDiagnosticContext(props: {
   read: () => string
@@ -26,11 +32,11 @@ export function CopyDiagnosticContext(props: {
 
   return (
     <>
-      <button type="button" class={panelStyles.pmButton} onClick={() => void copy()}>
+      <button type="button" {...action} onClick={() => void copy()}>
         Copy diagnostic context
       </button>
       <Show when={text()}>
-        <details class={panelStyles.pmDiagnosticContext} open>
+        <details class={contextStyles.pmDiagnosticContext} open>
           <summary>Diagnostic context</summary>
           <textarea
             aria-label="Diagnostic context JSON"
@@ -39,7 +45,7 @@ export function CopyDiagnosticContext(props: {
             ref={(element) => {
               output = element
             }}
-            class={panelStyles.pmDiagnosticContextText}
+            {...diagnosticField}
           />
           <p role="status">{status()}</p>
         </details>

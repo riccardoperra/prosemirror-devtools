@@ -1,11 +1,13 @@
 import { createMemo, For, type JSX } from 'solid-js'
 
 import type { TransactionRecord } from '../../../../core/types'
-import { panelStyles } from '../../../styles'
+import { countLabel } from '../../../formatters'
 import { Badge } from '../../../ui/badge'
 import { PluginTimelineChart } from './chart'
 import { PluginTimelineLaneRail } from './lane-rail'
 import { buildPluginTimelineModel } from './model'
+
+import timelineStyles from './timeline.module.css'
 
 const legendItems = [
   ['state', 'State hooks'],
@@ -22,15 +24,15 @@ export function PluginTimingTimeline(props: PluginTimingTimelineProps): JSX.Elem
   const model = createMemo(() => buildPluginTimelineModel(props.record))
 
   return (
-    <section aria-label="Ordered synchronous plugin timeline" class={panelStyles.pmPluginTimeline}>
-      <div class={panelStyles.pmPluginTimelineHeading}>
-        <span class={panelStyles.pmPluginTimelineCopy}>
+    <section aria-label="Ordered synchronous plugin timeline">
+      <div class={timelineStyles.pmPluginTimelineHeading}>
+        <span class={timelineStyles.pmPluginTimelineCopy}>
           <strong>Ordered execution timeline</strong>
           <span>Top to bottom: start order · left to right: elapsed dispatch time</span>
         </span>
-        <Badge>{model().pluginCallCount} calls</Badge>
+        <Badge>{countLabel(model().pluginCallCount, 'call')}</Badge>
       </div>
-      <div aria-label="Timeline color legend" class={panelStyles.pmPluginTimelineLegend}>
+      <div aria-label="Timeline color legend" class={timelineStyles.pmPluginTimelineLegend}>
         <For each={legendItems}>
           {([family, label]) => (
             <span>
@@ -43,13 +45,13 @@ export function PluginTimingTimeline(props: PluginTimingTimelineProps): JSX.Elem
           <i data-kind="minimum" />
           {'<0.01 ms shown at 2 px'}
         </span>
-        <span class={panelStyles.pmTimelineScrollCue}>Scroll time →</span>
+        <span class={timelineStyles.pmTimelineScrollCue}>Scroll time →</span>
       </div>
-      <div class={panelStyles.pmTimelineShell}>
+      <div class={timelineStyles.pmTimelineShell}>
         <PluginTimelineLaneRail lanes={model().lanes} />
         <div
           aria-label="Scrollable dispatch time axis"
-          class={panelStyles.pmTimelineScroll}
+          class={timelineStyles.pmTimelineScroll}
           role="region"
           tabIndex={0}
         >

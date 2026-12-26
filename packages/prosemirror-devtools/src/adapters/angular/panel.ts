@@ -8,7 +8,7 @@ import {
 } from '../panel-props'
 import type { ProseMirrorDevtoolsAdapterPanelProps } from '../types'
 
-export interface ProseMirrorDevtoolsAngularInit extends ProseMirrorDevtoolsAdapterPanelProps {}
+export type ProseMirrorDevtoolsAngularInit = ProseMirrorDevtoolsAdapterPanelProps
 
 export type ProseMirrorDevtoolsAngularPanel = () => (
   inputs: () => ProseMirrorDevtoolsAngularInit & Partial<DevtoolsPanelProps>,

@@ -23,13 +23,9 @@ export function createReactDevtoolsExtension(
   return {
     id: options.id,
     panels: options.panels.map((panel): DevtoolsPanelExtension => {
+      const { render, ...metadata } = panel
       return {
-        id: panel.id,
-        title: panel.title,
-        ...(panel.order === undefined ? {} : { order: panel.order }),
-        ...(panel.requiresInstance === undefined
-          ? {}
-          : { requiresInstance: panel.requiresInstance }),
+        ...metadata,
         mount(container, context) {
           const rootContainer = container.ownerDocument.createElement('div')
           rootContainer.style.height = '100%'
@@ -40,12 +36,10 @@ export function createReactDevtoolsExtension(
             if (disposed) return
             disposed = true
             rootContainer.remove()
-            // The host may be in another React root's commit phase. Defer
-            // React cleanup, retaining its detached DOM until unmount finishes.
             queueMicrotask(() => root.unmount())
           }
           try {
-            root.render(panel.render(context))
+            root.render(render.call(panel, context))
           } catch (error) {
             dispose()
             throw error

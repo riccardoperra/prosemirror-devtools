@@ -1,6 +1,6 @@
 import type { EditorView } from 'prosemirror-view'
 
-import { clipToEditor } from '../decorations/decoration-overlay'
+import { clipToEditor, mountEditorOverlay, markerLabel, markerBox } from './editor-overlay'
 
 export type NodeTarget = Readonly<{ pos: number; isRoot: boolean }>
 
@@ -11,7 +11,6 @@ export interface NodePickerHandlers {
 
 type Rect = Readonly<{ left: number; top: number; width: number; height: number }>
 
-const OVERLAY_COLOR = '#2775c9'
 const ELEMENT_NODE = 1
 
 function nodeRects(view: EditorView, target: NodeTarget): Rect[] {
@@ -20,7 +19,6 @@ function nodeRects(view: EditorView, target: NodeTarget): Rect[] {
   if (!node) throw new RangeError(`No node at ${target.pos}.`)
   if (!node.isText) {
     const dom = view.nodeDOM(target.pos)
-    // nodeType instead of instanceof: the editor may live in another window.
     if (dom?.nodeType === ELEMENT_NODE) return [(dom as Element).getBoundingClientRect()]
   }
   const start = view.domAtPos(target.pos, 1)
@@ -46,11 +44,7 @@ export function showNodeOverlay(view: EditorView, pos: number, isRoot: boolean):
   if (!host || !label) return () => {}
 
   const observedDocument = view.state.doc
-  const layer = target.createElement('div')
-  layer.setAttribute('data-prosemirror-node-overlay', '')
-  layer.setAttribute('aria-hidden', 'true')
-  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483646;'
-  target.body.append(layer)
+  const layer = mountEditorOverlay(target, 'node')
   let hidden = false
   let frame: number | undefined
   let drawnRects = ''
@@ -66,24 +60,26 @@ export function showNodeOverlay(view: EditorView, pos: number, isRoot: boolean):
     clipToEditor(layer, view, host)
     const editor = view.dom.getBoundingClientRect()
     const boxes = rects.map((rect) => {
-      const box = target.createElement('div')
-      box.style.cssText = `position:absolute;box-sizing:border-box;border:1px solid ${OVERLAY_COLOR};background:rgba(39,117,201,.14);`
+      const box = markerBox(target)
       box.style.left = `${rect.left}px`
       box.style.top = `${rect.top}px`
       box.style.width = `${Math.max(2, rect.width)}px`
       box.style.height = `${Math.max(2, rect.height)}px`
       return box
     })
-    const caption = target.createElement('span')
-    caption.textContent = label
-    caption.style.cssText = `position:absolute;padding:1px 4px;border-radius:3px;background:${OVERLAY_COLOR};color:#fff;white-space:nowrap;font:11px/16px ui-monospace,monospace;`
+    const caption = markerLabel(target, label)
     const first = rects[0]
     if (first) {
       caption.style.left = `${first.left}px`
-      // The editor clips the layer: keep the label within it, covering the node only as a last resort.
       const above = first.top - 18
       const below = first.top + first.height + 1
-      caption.style.top = `${above >= editor.top ? above : below + 18 <= editor.bottom ? below : first.top}px`
+      let top = first.top
+      if (above >= editor.top) {
+        top = above
+      } else if (below + 18 <= editor.bottom) {
+        top = below
+      }
+      caption.style.top = `${top}px`
     }
     layer.replaceChildren(...boxes, caption)
   }
@@ -126,7 +122,6 @@ function parentAcrossShadow(element: Element): Element | undefined {
   return element.parentElement ?? ('host' in root ? (root as ShadowRoot).host : undefined)
 }
 
-/** The innermost node whose own DOM element contains the event target. */
 function nodeFromEventTarget(view: EditorView, event: Event): NodeTarget {
   const doc = view.state.doc
   let element = event.composedPath().find((node) => (node as Node).nodeType === ELEMENT_NODE) as
@@ -154,10 +149,6 @@ function nodeFromEventTarget(view: EditorView, event: Event): NodeTarget {
   return { pos: 0, isRoot: true }
 }
 
-/**
- * The inline child of `parent` under the pointer, so text leaves can be picked even though
- * they have no element of their own.
- */
 function inlineChildAtPointer(
   view: EditorView,
   event: MouseEvent,
@@ -176,7 +167,6 @@ function inlineChildAtPointer(
   const $pos = doc.resolve(hit.pos)
   if ($pos.start() !== (parent.isRoot ? 0 : parent.pos + 1)) return undefined
   if ($pos.textOffset > 0) return { pos: hit.pos - $pos.textOffset, isRoot: false }
-  // At a boundary the position belongs to the parent: take the side the pointer is over.
   const candidates: NodeTarget[] = []
   if ($pos.nodeAfter) candidates.push({ pos: hit.pos, isRoot: false })
   if ($pos.nodeBefore) candidates.push({ pos: hit.pos - $pos.nodeBefore.nodeSize, isRoot: false })
@@ -214,7 +204,8 @@ export function startNodePicker(view: EditorView, handlers: NodePickerHandlers):
   let hideOverlay: (() => void) | undefined
   let outlined: string | undefined
   let stopped = false
-  const previousCursor = view.dom.style.cursor
+  const { style } = view.dom
+  const previousCursor = style.cursor
 
   const inEditor = (event: Event): boolean => event.composedPath().includes(view.dom)
   const clearOverlay = (): void => {
@@ -260,16 +251,16 @@ export function startNodePicker(view: EditorView, handlers: NodePickerHandlers):
     ['click', onClick],
     ['keydown', onKeyDown]
   ]
-  for (const [type, listener] of listeners) host.addEventListener(type, listener, true)
-  view.dom.style.cursor = 'crosshair'
 
-  function stop(): void {
+  const stop = (): void => {
     if (stopped) return
     stopped = true
-    for (const [type, listener] of listeners) host!.removeEventListener(type, listener, true)
-    view.dom.style.cursor = previousCursor
+    for (const [type, listener] of listeners) host.removeEventListener(type, listener, true)
+    style.cursor = previousCursor
     clearOverlay()
   }
 
+  for (const [type, listener] of listeners) host.addEventListener(type, listener, true)
+  style.cursor = 'crosshair'
   return stop
 }

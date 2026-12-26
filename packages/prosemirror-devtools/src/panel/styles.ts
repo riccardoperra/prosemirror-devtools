@@ -1,8 +1,20 @@
+import './host.css'
+import '@codeui/styles/theme.css'
+import '@codeui/styles/island.css'
+import '@codeui/styles/stack.css'
+import '@codeui/styles/text.css'
+import '@codeui/styles/alert.css'
+import '@codeui/styles/resizable.css'
+import '@codeui/styles/badge.css'
+import '@codeui/styles/iconbutton.css'
+import '@codeui/styles/table.css'
+import '@codeui/styles/data-list.css'
+import '@codeui/styles/segmentedcontrol.css'
+import '@codeui/styles/tabs.css'
+import '@codeui/styles/tooltip.css'
 import panelStyles from './panel.module.css'
 
 const STYLE_ID = 'prosemirror-devtools-panel-styles'
-
-export { panelStyles }
 
 export function cx(...classNames: Array<string | false | null | undefined>): string {
   return classNames.filter(Boolean).join(' ')
@@ -15,11 +27,11 @@ function panelCssText(source: Document): string {
   for (const sheet of source.styleSheets) {
     try {
       for (const rule of sheet.cssRules) {
-        if (rule.cssText.includes(marker)) rules.push(rule.cssText)
+        if (rule.cssText.includes(marker) || rule.cssText.includes('[data-prosemirror-ui]'))
+          rules.push(rule.cssText)
       }
     } catch {
-      // Cross-origin stylesheets cannot expose cssRules. The local package
-      // stylesheet remains readable in normal bundler and dev-server output.
+      continue
     }
   }
 

@@ -1,6 +1,11 @@
+import { islandStyleProps } from '@codeui/styles/island'
 import { Show, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from '../styles'
+import { cx } from '../styles'
+
+import panelStyles from '../panel.module.css'
+import rowStyles from './rows.module.css'
+import surfaceStyles from './surfaces.module.css'
 
 export interface EmptyStateProps {
   /** One sentence saying what will appear here, or "Loading …". */
@@ -22,7 +27,10 @@ export interface EmptyStateProps {
  */
 export function EmptyState(props: EmptyStateProps): JSX.Element {
   return (
-    <div class={cx(panelStyles.pmEmptyState, props.class)} role={props.role}>
+    <div
+      {...islandStyleProps({ class: cx(panelStyles.pmEmptyState, props.class) })}
+      role={props.role}
+    >
       <div class={panelStyles.pmEmptyStateContent}>
         <Show when={props.mark}>{props.mark}</Show>
         <p class={panelStyles.pmEmptyStateText}>{props.children}</p>
@@ -42,10 +50,10 @@ export function NoInstancesState(): JSX.Element {
   return (
     <EmptyState
       detail={
-        <span class={panelStyles.pmMono}>Call attachProseMirrorDevtools({`{ view, id }`}).</span>
+        <span class={rowStyles.pmMono}>Call attachProseMirrorDevtools({`{ view, id }`}).</span>
       }
       mark={
-        <div aria-hidden="true" class={panelStyles.pmEmptyMark}>
+        <div aria-hidden="true" class={surfaceStyles.pmEmptyMark}>
           PM
         </div>
       }

@@ -1,13 +1,15 @@
+import { islandStyleProps } from '@codeui/styles/island'
 import type { Node as ProseMirrorNode } from 'prosemirror-model'
 import { createMemo, createSignal, For, Index, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from '../../styles'
+import { cx } from '../../styles'
 import type { NodeTarget } from '../inspector/node-picker'
 import { getDocumentNodeRange, previewText } from './document-tree'
 
+import documentStyles from './document.module.css'
+
 type BoxesModel = Readonly<{
   isInspected: (pos: number, isRoot: boolean) => boolean
-  /** Whether the inspected node lies inside the node at `pos`, so its box opens to show it. */
   holdsInspected: (node: ProseMirrorNode, pos: number) => boolean
   select: (node: ProseMirrorNode, pos: number) => void
   reveal: (pos: number) => void
@@ -16,12 +18,20 @@ type BoxesModel = Readonly<{
 
 type PositionedNode = Readonly<{ node: ProseMirrorNode; pos: number }>
 
-export function nodeHue(name: string): number {
+const nodeColors = [
+  'var(--prosemirror-devtools-accent)',
+  'var(--prosemirror-devtools-success)',
+  'var(--prosemirror-devtools-warning)',
+  'var(--prosemirror-devtools-danger)',
+  'var(--prosemirror-devtools-info)'
+]
+
+export function nodeColor(name: string): string {
   let hash = 0
   for (let index = 0; index < name.length; index++) {
-    hash = (hash * 31 + name.charCodeAt(index)) % 360
+    hash = (hash * 31 + name.charCodeAt(index)) % nodeColors.length
   }
-  return hash
+  return nodeColors[hash] ?? 'var(--prosemirror-devtools-accent)'
 }
 
 function childrenOf(node: ProseMirrorNode, contentStart: number): PositionedNode[] {
@@ -34,7 +44,7 @@ function NodeRange(props: { from: number; to: number }): JSX.Element {
   return (
     <span
       aria-label={`Open position ${props.from}, close position ${props.to}`}
-      class={panelStyles.pmNodeRange}
+      class={documentStyles.pmNodeRange}
     >
       {props.from}–{props.to}
     </span>
@@ -47,14 +57,14 @@ function Chip(props: { node: ProseMirrorNode; pos: number; model: BoxesModel }):
 
   return (
     <span
-      class={panelStyles.pmDocBoxChip}
+      class={documentStyles.pmDocBoxChip}
       data-inspected={isInspected()}
       data-node-type={props.node.type.name}
-      style={{ '--pm-node-hue': nodeHue(props.node.type.name) } as JSX.CSSProperties}
+      style={{ '--pm-node-color': nodeColor(props.node.type.name) } as JSX.CSSProperties}
     >
       <button
         aria-pressed={isInspected()}
-        class={panelStyles.pmDocBoxChipMain}
+        class={documentStyles.pmDocBoxChipMain}
         onClick={() => props.model.select(props.node, props.pos)}
         onMouseEnter={() => props.model.hover({ pos: props.pos, isRoot: false })}
         onMouseLeave={() => props.model.hover(null)}
@@ -64,17 +74,17 @@ function Chip(props: { node: ProseMirrorNode; pos: number; model: BoxesModel }):
       >
         <Show
           when={props.node.isText}
-          fallback={<span class={panelStyles.pmNodeName}>{props.node.type.name}</span>}
+          fallback={<span class={documentStyles.pmNodeName}>{props.node.type.name}</span>}
         >
-          <span class={panelStyles.pmDocBoxText}>{previewText(props.node.text ?? '')}</span>
+          <span class={documentStyles.pmDocBoxText}>{previewText(props.node.text ?? '')}</span>
         </Show>
         <For each={props.node.marks}>
-          {(mark) => <span class={panelStyles.pmDocBoxMark}>{mark.type.name}</span>}
+          {(mark) => <span class={documentStyles.pmDocBoxMark}>{mark.type.name}</span>}
         </For>
         <NodeRange from={props.pos} to={to()} />
       </button>
       <Show when={props.node.childCount > 0}>
-        <span class={panelStyles.pmDocBoxInline}>
+        <span class={documentStyles.pmDocBoxInline}>
           <Index each={childrenOf(props.node, props.pos + 1)}>
             {(child) => <Chip model={props.model} node={child().node} pos={child().pos} />}
           </Index>
@@ -106,13 +116,16 @@ function Box(props: {
 
   return (
     <div
-      class={panelStyles.pmDocBox}
+      {...islandStyleProps({
+        variant: isRoot() ? 'default' : 'raised',
+        class: cx(documentStyles.pmDocBox)
+      })}
       data-inspected={isInspected()}
       data-node-type={props.node.type.name}
-      style={{ '--pm-node-hue': nodeHue(props.node.type.name) } as JSX.CSSProperties}
+      style={{ '--pm-node-color': nodeColor(props.node.type.name) } as JSX.CSSProperties}
     >
       <div
-        class={panelStyles.pmDocBoxHeader}
+        class={documentStyles.pmDocBoxHeader}
         onMouseEnter={() => props.model.hover({ pos: props.pos, isRoot: isRoot() })}
         onMouseLeave={() => props.model.hover(null)}
       >
@@ -122,7 +135,7 @@ function Box(props: {
             aria-label={
               expanded() ? `Collapse ${props.node.type.name}` : `Expand ${props.node.type.name}`
             }
-            class={panelStyles.pmNodeCaret}
+            class={documentStyles.pmNodeCaret}
             onClick={() => setToggled(!expanded())}
             type="button"
           >
@@ -131,18 +144,18 @@ function Box(props: {
         </Show>
         <button
           aria-pressed={isInspected()}
-          class={panelStyles.pmDocRowMain}
+          class={documentStyles.pmDocRowMain}
           onClick={() => props.model.select(props.node, props.pos)}
           onDblClick={() => props.model.reveal(props.pos)}
           title="Inspect this node. Double-click to reveal it in the editor."
           type="button"
         >
-          <span class={panelStyles.pmNodeName}>{props.node.type.name}</span>
+          <span class={documentStyles.pmNodeName}>{props.node.type.name}</span>
           <Show when={collapsedPreview()}>
-            {(text) => <span class={panelStyles.pmNodeText}>{previewText(text())}</span>}
+            {(text) => <span class={documentStyles.pmNodeText}>{previewText(text())}</span>}
           </Show>
           <For each={props.node.marks}>
-            {(mark) => <span class={panelStyles.pmDocBoxMark}>{mark.type.name}</span>}
+            {(mark) => <span class={documentStyles.pmDocBoxMark}>{mark.type.name}</span>}
           </For>
         </button>
         <NodeRange from={range().from} to={range().to} />
@@ -150,7 +163,9 @@ function Box(props: {
       <Show when={children().length > 0}>
         <div
           class={
-            props.node.inlineContent ? panelStyles.pmDocBoxInline : panelStyles.pmDocBoxContent
+            props.node.inlineContent
+              ? documentStyles.pmDocBoxInline
+              : documentStyles.pmDocBoxContent
           }
         >
           <Index each={children()}>
@@ -196,7 +211,7 @@ export function DocumentBoxes(props: DocumentBoxesProps): JSX.Element {
   }
 
   return (
-    <div class={panelStyles.pmDocBoxes}>
+    <div class={documentStyles.pmDocBoxes}>
       <Box depth={0} model={model} node={props.doc} pos={0} />
     </div>
   )

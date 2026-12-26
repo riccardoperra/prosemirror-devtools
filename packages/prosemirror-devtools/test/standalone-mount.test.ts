@@ -4,6 +4,7 @@ import { createProseMirrorDevtoolsStore } from '../src/core'
 import { mountProseMirrorDevtools as mountInProduction } from '../src/production/standalone'
 import { mountProseMirrorDevtools } from '../src/standalone'
 import { activeViewTab, createTestView } from './helpers'
+import { required } from './required'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -11,6 +12,33 @@ afterEach(() => {
 })
 
 describe('standalone mount', () => {
+  it('handles panel controls in the document that owns each mount', () => {
+    const frame = document.createElement('iframe')
+    document.body.append(frame)
+    const target = required(frame.contentDocument)
+    const store = createProseMirrorDevtoolsStore()
+    const view = createTestView()
+    const unregister = store.register({ id: 'embedded', view })
+    const hosts = [target.createElement('div'), target.createElement('div')]
+    target.body.append(...hosts)
+    const mounts = hosts.map((host) => mountInProduction(host, { store, theme: 'light' }))
+    try {
+      for (const host of hosts) {
+        const root = required(host.querySelector('[data-prosemirror-ui]'))
+        const toggle = required(
+          host.querySelector<HTMLButtonElement>('[aria-label="Cycle color theme"]')
+        )
+        expect(root.getAttribute('data-cui-theme')).toBe('light')
+        toggle.click()
+        expect(root.getAttribute('data-cui-theme')).toBe('dark')
+      }
+    } finally {
+      for (const panel of mounts) panel.unmount()
+      unregister()
+      view.destroy()
+    }
+  })
+
   it('mounts, updates, and unmounts the shared panel without a framework host', () => {
     vi.stubEnv('NODE_ENV', 'development')
     const store = createProseMirrorDevtoolsStore()

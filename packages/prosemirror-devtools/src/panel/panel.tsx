@@ -10,9 +10,9 @@ import type { ProseMirrorDevtoolsPanelProps } from './panel.types'
 import { InspectionToolbar } from './shell/inspection-toolbar'
 import { PanelContent } from './shell/panel-content'
 import { PanelFrame } from './shell/panel-frame'
-import { PanelTabList } from './shell/panel-tab-list'
-import { PanelToolbar } from './shell/panel-toolbar'
-import { panelStyles } from './styles'
+import { PanelNavigation } from './shell/panel-navigation'
+
+import navigationStyles from './shell/navigation.module.css'
 
 export type {
   ProseMirrorDevtoolsPanelProps,
@@ -50,15 +50,12 @@ export function ProseMirrorDevtoolsPanel(input: ProseMirrorDevtoolsPanelProps = 
           styleTarget={props.styleTarget}
           theme={props.theme}
         >
-          <PanelFrame className={props.className} embedded={props.embedded} style={props.style}>
+          <PanelFrame class={props.className} embedded={props.embedded} style={props.style}>
             <header
-              class={panelStyles.pmHeader}
+              class={navigationStyles.pmHeader}
               data-embedded={props.embedded ? 'true' : undefined}
             >
-              <div class={panelStyles.pmHeaderNavigation}>
-                <PanelToolbar embedded={props.embedded} />
-                <PanelTabList />
-              </div>
+              <PanelNavigation embedded={props.embedded} />
               <InspectionToolbar />
             </header>
             <PanelContent

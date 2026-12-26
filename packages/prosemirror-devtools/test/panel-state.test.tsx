@@ -7,6 +7,7 @@ import type { RegisteredProseMirrorInstance } from '../src/core'
 import { StateView } from '../src/panel/features/state/state-view'
 import { JsonTree } from '../src/panel/json-tree'
 import { createTestState, createTestView } from './helpers'
+import { required } from './required'
 
 function createInstance(
   view: RegisteredProseMirrorInstance['view']
@@ -24,8 +25,11 @@ function createInstance(
   }
 }
 
-function renderStateView(text: string, from = 1, to = from) {
-  const initialState = createTestState(text)
+function renderStateView(
+  text: string,
+  { from = 1, to = from }: { from?: number; to?: number } = {}
+) {
+  const initialState = createTestState({ text })
   const state = initialState.apply(
     initialState.tr.setSelection(TextSelection.create(initialState.doc, from, to))
   )
@@ -49,9 +53,9 @@ afterEach(() => {
 
 describe('State panel', () => {
   it('returns to the root when an inspected position is removed', () => {
-    const initial = createTestState('hello')
+    const initial = createTestState({ text: 'hello' })
     const view = createTestView(
-      initial.apply(initial.tr.insert(initial.doc.content.size, initial.doc.firstChild!))
+      initial.apply(initial.tr.insert(initial.doc.content.size, required(initial.doc.firstChild)))
     )
     const [instance, setInstance] = createSignal(createInstance(view))
     const container = document.createElement('div')
@@ -108,12 +112,7 @@ describe('State panel', () => {
       expect(container.querySelector('.pm-document-json .pm-json')?.textContent).toContain(
         'paragraph'
       )
-      expect(
-        Array.from(
-          container.querySelectorAll('.pm-section-title'),
-          (element) => element.textContent
-        )
-      ).not.toContain('Document JSON')
+      expect(container.textContent).not.toContain('Document JSON')
 
       container.querySelector<HTMLButtonElement>('[aria-label="Show document structure"]')?.click()
       expect(container.querySelector('[data-node-type="doc"]')).not.toBeNull()
@@ -123,7 +122,7 @@ describe('State panel', () => {
   })
 
   it('marks fully and partially selected node rows', () => {
-    const { container, dispose, view } = renderStateView('hello', 1, 6)
+    const { container, dispose, view } = renderStateView('hello', { from: 1, to: 6 })
 
     try {
       expect(

@@ -7,45 +7,26 @@ import type {
   ResolvedProseMirrorDevtoolsPluginMetadata
 } from './types'
 
-function assignDefinedPanelInit(
-  target: ProseMirrorDevtoolsPanelInit,
-  source: ProseMirrorDevtoolsPanelInit | undefined
-): void {
-  if (!source) return
-
-  if (source.store !== undefined) target.store = source.store
-  if (source.defaultTab !== undefined) target.defaultTab = source.defaultTab
-  if (source.defaultPanel !== undefined) target.defaultPanel = source.defaultPanel
-  if (source.activePanel !== undefined) target.activePanel = source.activePanel
-  if (source.onActivePanelChange !== undefined) {
-    target.onActivePanelChange = source.onActivePanelChange
-  }
-  if (source.extensions !== undefined) target.extensions = source.extensions
-  if (source.performanceFrameBudgetMs !== undefined) {
-    target.performanceFrameBudgetMs = source.performanceFrameBudgetMs
-  }
-  if (source.performanceDetailThresholdMs !== undefined) {
-    target.performanceDetailThresholdMs = source.performanceDetailThresholdMs
-  }
-}
-
-function assignDefinedPanelProps(
-  target: ResolvedProseMirrorDevtoolsAdapterPanelProps,
-  source: ProseMirrorDevtoolsAdapterPanelProps | undefined
-): void {
-  if (!source) return
-
-  assignDefinedPanelInit(target, source)
-  if (source.theme !== undefined) target.theme = source.theme
-  if (source.devtoolsOpen !== undefined) target.devtoolsOpen = source.devtoolsOpen
-}
-
 export function resolveProseMirrorDevtoolsPanelInit(
   source: ProseMirrorDevtoolsPanelInit | undefined
 ): ProseMirrorDevtoolsPanelInit {
-  const result: ProseMirrorDevtoolsPanelInit = {}
-  assignDefinedPanelInit(result, source)
-  return result
+  const panel: ProseMirrorDevtoolsPanelInit = {}
+  if (!source) return panel
+  if (source.store !== undefined) panel.store = source.store
+  if (source.defaultTab !== undefined) panel.defaultTab = source.defaultTab
+  if (source.defaultPanel !== undefined) panel.defaultPanel = source.defaultPanel
+  if (source.activePanel !== undefined) panel.activePanel = source.activePanel
+  if (source.onActivePanelChange !== undefined) {
+    panel.onActivePanelChange = source.onActivePanelChange
+  }
+  if (source.extensions !== undefined) panel.extensions = source.extensions
+  if (source.performanceFrameBudgetMs !== undefined) {
+    panel.performanceFrameBudgetMs = source.performanceFrameBudgetMs
+  }
+  if (source.performanceDetailThresholdMs !== undefined) {
+    panel.performanceDetailThresholdMs = source.performanceDetailThresholdMs
+  }
+  return panel
 }
 
 export function resolveProseMirrorDevtoolsPluginMetadata(
@@ -66,13 +47,18 @@ export function resolveProseMirrorDevtoolsAdapterPanelProps(
     theme: 'dark'
   }
 
-  for (const source of sources) assignDefinedPanelProps(result, source)
+  for (const source of sources) {
+    if (!source) continue
+    Object.assign(result, resolveProseMirrorDevtoolsPanelInit(source))
+    if (source.theme !== undefined) result.theme = source.theme
+    if (source.devtoolsOpen !== undefined) result.devtoolsOpen = source.devtoolsOpen
+  }
   return result
 }
 
-export function equalProseMirrorDevtoolsAdapterPanelProps(
-  previous: ResolvedProseMirrorDevtoolsAdapterPanelProps,
-  next: ResolvedProseMirrorDevtoolsAdapterPanelProps
+function equalPanelInit(
+  previous: ProseMirrorDevtoolsPanelInit,
+  next: ProseMirrorDevtoolsPanelInit
 ): boolean {
   return (
     previous.store === next.store &&
@@ -82,9 +68,33 @@ export function equalProseMirrorDevtoolsAdapterPanelProps(
     previous.onActivePanelChange === next.onActivePanelChange &&
     previous.extensions === next.extensions &&
     previous.performanceFrameBudgetMs === next.performanceFrameBudgetMs &&
-    previous.performanceDetailThresholdMs === next.performanceDetailThresholdMs &&
+    previous.performanceDetailThresholdMs === next.performanceDetailThresholdMs
+  )
+}
+
+export function equalProseMirrorDevtoolsAdapterPanelProps(
+  previous: ResolvedProseMirrorDevtoolsAdapterPanelProps,
+  next: ResolvedProseMirrorDevtoolsAdapterPanelProps
+): boolean {
+  return (
     previous.theme === next.theme &&
-    previous.devtoolsOpen === next.devtoolsOpen
+    previous.devtoolsOpen === next.devtoolsOpen &&
+    equalPanelInit(previous, next)
+  )
+}
+
+export function equalPanelProps(
+  previous: ProseMirrorDevtoolsPanelProps | null,
+  next: ProseMirrorDevtoolsPanelProps | null
+): boolean {
+  if (!previous || !next) return previous === next
+  return (
+    previous.className === next.className &&
+    previous.style === next.style &&
+    previous.theme === next.theme &&
+    previous.styleTarget === next.styleTarget &&
+    previous.embedded === next.embedded &&
+    equalPanelInit(previous, next)
   )
 }
 
@@ -92,29 +102,6 @@ export function resolveProseMirrorDevtoolsPanelProps(
   element: HTMLElement,
   ...sources: readonly (ProseMirrorDevtoolsAdapterPanelProps | undefined)[]
 ): ProseMirrorDevtoolsPanelProps | null {
-  const resolved = resolveProseMirrorDevtoolsAdapterPanelProps(...sources)
-  if (!resolved.devtoolsOpen) return null
-
-  const result: ProseMirrorDevtoolsPanelProps = {
-    embedded: true,
-    styleTarget: element.ownerDocument,
-    theme: resolved.theme
-  }
-
-  if (resolved.store !== undefined) result.store = resolved.store
-  if (resolved.defaultTab !== undefined) result.defaultTab = resolved.defaultTab
-  if (resolved.defaultPanel !== undefined) result.defaultPanel = resolved.defaultPanel
-  if (resolved.activePanel !== undefined) result.activePanel = resolved.activePanel
-  if (resolved.onActivePanelChange !== undefined) {
-    result.onActivePanelChange = resolved.onActivePanelChange
-  }
-  if (resolved.extensions !== undefined) result.extensions = resolved.extensions
-  if (resolved.performanceFrameBudgetMs !== undefined) {
-    result.performanceFrameBudgetMs = resolved.performanceFrameBudgetMs
-  }
-  if (resolved.performanceDetailThresholdMs !== undefined) {
-    result.performanceDetailThresholdMs = resolved.performanceDetailThresholdMs
-  }
-
-  return result
+  const { devtoolsOpen, ...panel } = resolveProseMirrorDevtoolsAdapterPanelProps(...sources)
+  return devtoolsOpen ? { ...panel, embedded: true, styleTarget: element.ownerDocument } : null
 }

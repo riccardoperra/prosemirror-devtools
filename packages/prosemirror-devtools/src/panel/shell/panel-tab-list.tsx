@@ -1,10 +1,16 @@
+import { segment, segmentedControlStyleProps, list } from '@codeui/styles/segmentedcontrol'
+import { tabsStyleProps, tabsHeader } from '@codeui/styles/tabs'
 import { createEffect, createMemo, For, onCleanup, Show, type JSX } from 'solid-js'
 
 import { useTabList } from '../hooks/use-tab-list'
 import { usePanelMeta, usePanelNavigation } from '../panel-provider'
 import type { ResolvedPanelGroup } from '../panel-registry'
 import { useActiveInstance } from '../store/selectors'
-import { cx, panelStyles } from '../styles'
+import { cx } from '../styles'
+import { Badge } from '../ui/badge'
+import { SectionIcon } from '../ui/icon'
+
+import navigationStyles from './navigation.module.css'
 
 export function PanelTabList(): JSX.Element {
   const navigation = usePanelNavigation()
@@ -44,73 +50,90 @@ export function PanelTabList(): JSX.Element {
 
   return (
     <>
-      <nav
-        aria-label="Inspector sections"
-        aria-orientation="horizontal"
-        class={panelStyles.pmTabs}
-        onKeyDown={groupTabs.handleKeyDown}
-        role="tablist"
-      >
-        <For each={navigation.groups()}>
-          {(group) => {
-            onCleanup(() => groupTabs.registerTab(group.id, null))
-            const selected = (): boolean => activeGroup()?.id === group.id
-            return (
-              <button
-                aria-controls={meta.tabPanelId}
-                aria-selected={selected()}
-                class={panelStyles.pmTab}
-                // A single-view section is that view's tab, so the tab panel stays labelled by it.
-                id={
-                  group.panels.length === 1
-                    ? meta.tabId(group.panels[0].id)
-                    : meta.groupTabId(group.id)
-                }
-                onClick={() => selectGroup(group.id)}
-                ref={(element) => groupTabs.registerTab(group.id, element)}
-                role="tab"
-                tabIndex={selected() ? 0 : -1}
-                type="button"
-              >
-                {group.title}
-                <Show when={group.panels.some(({ badge }) => badge === 'transactions')}>
-                  <span class={panelStyles.pmTabCount}>{transactionCount()}</span>
-                </Show>
-              </button>
-            )
-          }}
-        </For>
-      </nav>
+      <div {...tabsStyleProps({ variant: 'inline', class: cx(navigationStyles.pmSections) })}>
+        <nav
+          aria-label="Inspector sections"
+          aria-orientation="horizontal"
+          {...tabsStyleProps.list({ class: cx(navigationStyles.pmTabs) })}
+          onKeyDown={groupTabs.handleKeyDown}
+          role="tablist"
+        >
+          <For each={navigation.groups()}>
+            {(group) => {
+              onCleanup(() => groupTabs.registerTab(group.id, null))
+              const selected = (): boolean => activeGroup()?.id === group.id
+              return (
+                <button
+                  aria-controls={meta.tabPanelId}
+                  aria-selected={selected()}
+                  data-pm-hint={group.title}
+                  class={cx(tabsHeader, navigationStyles.pmTab)}
+                  data-selected={selected() ? '' : undefined}
+                  id={
+                    group.panels.length === 1
+                      ? meta.tabId(group.panels[0].id)
+                      : meta.groupTabId(group.id)
+                  }
+                  onClick={() => selectGroup(group.id)}
+                  ref={(element) => groupTabs.registerTab(group.id, element)}
+                  role="tab"
+                  tabIndex={selected() ? 0 : -1}
+                  type="button"
+                >
+                  <SectionIcon group={group.id} />
+                  <span class={navigationStyles.pmSectionLabel}>{group.title}</span>
+                  <Show when={group.panels.some(({ badge }) => badge === 'transactions')}>
+                    <Badge>{transactionCount()}</Badge>
+                  </Show>
+                  <Show when={selected()}>
+                    <span
+                      aria-hidden="true"
+                      {...tabsStyleProps.indicator({ class: cx(navigationStyles.pmTabIndicator) })}
+                    />
+                  </Show>
+                </button>
+              )
+            }}
+          </For>
+        </nav>
+      </div>
       <Show when={groupWithViews()}>
         {(group) => (
-          <div
-            aria-label={`${group().title} views`}
-            aria-orientation="horizontal"
-            class={cx(panelStyles.pmTabs, panelStyles.pmSubTabs)}
-            onKeyDown={viewTabs.handleKeyDown}
-            role="tablist"
-          >
-            <For each={group().panels}>
-              {(item) => {
-                onCleanup(() => viewTabs.registerTab(item.id, null))
-                const selected = (): boolean => navigation.activePanel() === item.id
-                return (
-                  <button
-                    aria-controls={meta.tabPanelId}
-                    aria-selected={selected()}
-                    class={cx(panelStyles.pmTab, panelStyles.pmSubTab)}
-                    id={meta.tabId(item.id)}
-                    onClick={() => navigation.selectPanel(item.id)}
-                    ref={(element) => viewTabs.registerTab(item.id, element)}
-                    role="tab"
-                    tabIndex={selected() ? 0 : -1}
-                    type="button"
-                  >
-                    {item.title}
-                  </button>
-                )
-              }}
-            </For>
+          <div class={navigationStyles.pmSubTabs}>
+            <div
+              {...segmentedControlStyleProps({ size: 'xs', class: cx(navigationStyles.pmViews) })}
+            >
+              <div
+                aria-label={`${group().title} views`}
+                aria-orientation="horizontal"
+                class={list}
+                onKeyDown={viewTabs.handleKeyDown}
+                role="tablist"
+              >
+                <For each={group().panels}>
+                  {(item) => {
+                    onCleanup(() => viewTabs.registerTab(item.id, null))
+                    const selected = (): boolean => navigation.activePanel() === item.id
+                    return (
+                      <button
+                        aria-controls={meta.tabPanelId}
+                        aria-selected={selected()}
+                        class={cx(segment, navigationStyles.pmSegment)}
+                        data-selected={selected() ? '' : undefined}
+                        id={meta.tabId(item.id)}
+                        onClick={() => navigation.selectPanel(item.id)}
+                        ref={(element) => viewTabs.registerTab(item.id, element)}
+                        role="tab"
+                        tabIndex={selected() ? 0 : -1}
+                        type="button"
+                      >
+                        {item.title}
+                      </button>
+                    )
+                  }}
+                </For>
+              </div>
+            </div>
           </div>
         )}
       </Show>

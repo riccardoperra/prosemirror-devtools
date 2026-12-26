@@ -1,11 +1,12 @@
 import { createMemo, For, Show, type JSX } from 'solid-js'
 
 import { formatMs } from '../../../formatters'
-import { panelStyles } from '../../../styles'
 import { formatTimelineOffset } from '../plugin-timing-formatters'
 import { pluginTimelineChartHeight, pluginTimelineLanePosition } from './chart'
 import type { PluginTimelineLane } from './model'
 import { timelineLaneDetail } from './model'
+
+import timelineStyles from './timeline.module.css'
 
 interface LaneTextProps {
   lane: PluginTimelineLane
@@ -16,7 +17,7 @@ function LaneText(props: LaneTextProps): JSX.Element {
     <Show
       when={props.lane.kind === 'plugin' ? props.lane : undefined}
       fallback={
-        <span class={panelStyles.pmTimelineLaneCopy}>
+        <span class={timelineStyles.pmTimelineLaneCopy}>
           <strong>{props.lane.label}</strong>
           <span>
             {timelineLaneDetail(props.lane)} · {formatMs(props.lane.duration)}
@@ -26,9 +27,9 @@ function LaneText(props: LaneTextProps): JSX.Element {
     >
       {(lane) => (
         <>
-          <span class={panelStyles.pmTimelineSequence}>{lane().sequence}</span>
+          <span class={timelineStyles.pmTimelineSequence}>{lane().sequence}</span>
           <span
-            class={panelStyles.pmTimelineLaneCopy}
+            class={timelineStyles.pmTimelineLaneCopy}
             style={{ 'padding-inline-start': `${lane().depth * 8}px` }}
           >
             <strong>{lane().label}</strong>
@@ -53,7 +54,7 @@ export function PluginTimelineLaneRail(props: PluginTimelineLaneRailProps): JSX.
   return (
     <div
       aria-label="Dispatch timeline lanes"
-      class={panelStyles.pmTimelineLaneRail}
+      class={timelineStyles.pmTimelineLaneRail}
       role="list"
       style={{ 'block-size': `${height()}px` }}
     >
@@ -65,7 +66,7 @@ export function PluginTimelineLaneRail(props: PluginTimelineLaneRailProps): JSX.
                 ? `Call ${lane.sequence}: ${lane.label}, ${timelineLaneDetail(lane)}, starts at ${formatTimelineOffset(lane.startOffset)}, duration ${formatMs(lane.duration)}`
                 : `${lane.label}, starts at ${formatTimelineOffset(lane.startOffset)}, duration ${formatMs(lane.duration)}`
             }
-            class={panelStyles.pmTimelineLaneLabel}
+            class={timelineStyles.pmTimelineLaneLabel}
             data-depth={lane.kind === 'plugin' ? lane.depth : undefined}
             data-kind={lane.kind}
             data-lane-key={lane.laneKey}

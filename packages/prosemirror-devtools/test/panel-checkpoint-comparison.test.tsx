@@ -9,6 +9,7 @@ import {
 } from '../src/core'
 import { ProseMirrorDevtoolsPanel } from '../src/panel/panel'
 import { createTestState, createTestView } from './helpers'
+import { required } from './required'
 
 beforeEach(() => {
   const values = new Map<string, string>()
@@ -30,7 +31,7 @@ afterEach(() => {
 describe('checkpoint comparison panel', () => {
   it('compares A and B, previews an explicit target, and disables a stale restore', () => {
     const store = createProseMirrorDevtoolsStore()
-    const view = createTestView(createTestState('before'))
+    const view = createTestView(createTestState({ text: 'before' }))
     const attachment = attachProseMirrorDevtools({
       id: 'checkpoints',
       label: 'Checkpoint editor',
@@ -57,7 +58,7 @@ describe('checkpoint comparison panel', () => {
         ['Checkpoint A', before.id],
         ['Checkpoint B', after.id]
       ]) {
-        const select = host.querySelector<HTMLSelectElement>(`[aria-label="${label}"]`)!
+        const select = required(host.querySelector<HTMLSelectElement>(`[aria-label="${label}"]`))
         select.value = id ?? ''
         select.dispatchEvent(new Event('change', { bubbles: true }))
       }

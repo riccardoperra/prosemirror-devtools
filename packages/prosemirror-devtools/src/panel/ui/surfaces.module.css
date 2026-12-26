@@ -1,0 +1,105 @@
+@scope ([data-prosemirror-ui]) {
+  .pm-spacer {
+    flex: 1;
+  }
+  .pm-scroll,
+  .pm-pane,
+  .pm-history-list {
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--cui-surface-scroll-thumb) transparent;
+    scrollbar-gutter: stable;
+  }
+  .pm-scroll,
+  .pm-history-list {
+    padding: var(--cui-space-3);
+  }
+  .pm-pane,
+  .pm-scroll,
+  .pm-history-list,
+  .pm-dispatch-inspector {
+    display: flex;
+    flex-direction: column;
+    gap: var(--cui-space-3);
+  }
+  :is(.pm-pane, .pm-scroll, .pm-history-list, .pm-dispatch-inspector) > * {
+    flex-shrink: 0;
+    min-inline-size: 0;
+  }
+  .pm-pane-header,
+  .pm-detail-heading {
+    min-inline-size: 0;
+  }
+  .pm-detail-heading {
+    padding: var(--cui-space-3) var(--cui-space-3) var(--cui-space-1);
+  }
+  .pm-pane-header:not(.pm-pane-static) {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    background: var(--cui-surface-canvas);
+  }
+  .pm-section {
+    overflow-wrap: anywhere;
+    min-inline-size: 0;
+  }
+  .pm-section > .pm-pane-header {
+    background: var(--cui-surface-group);
+    padding: var(--cui-space-3);
+  }
+  .pm-inspector-stats {
+    color: var(--cui-text-muted);
+    font-size: var(--cui-font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .pm-section > .pm-inspector-stats {
+    padding: var(--cui-space-2) var(--cui-space-3);
+  }
+  .pm-chart-island,
+  .pm-split-group {
+    padding: var(--cui-space-3);
+    min-inline-size: 0;
+    overflow: clip;
+  }
+  .pm-performance-view {
+    gap: var(--cui-space-1-5);
+    padding: 0;
+    scrollbar-gutter: auto;
+  }
+  .pm-empty-mark {
+    display: grid;
+    place-items: center;
+    color: var(--cui-text-muted);
+  }
+  .pm-row-title,
+  .pm-row-detail {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pm-row-title {
+    flex: 0 1 auto;
+  }
+  .pm-row-detail {
+    flex: 1 1 auto;
+    color: var(--cui-text-muted);
+    font-size: var(--cui-font-size-xs);
+  }
+  .pm-note {
+    margin: 0;
+    padding: var(--cui-space-2) var(--cui-space-3);
+    overflow-wrap: anywhere;
+  }
+  .pm-note strong {
+    color: var(--prosemirror-devtools-text);
+  }
+  .pm-note code {
+    color: var(--prosemirror-devtools-success);
+    font-family: var(--cui-font-family-mono);
+  }
+}

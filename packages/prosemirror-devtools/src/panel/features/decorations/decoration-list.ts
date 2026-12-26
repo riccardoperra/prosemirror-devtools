@@ -9,9 +9,7 @@ export interface DecorationListEntry {
 /** Count retained observations while materializing only the visible page. */
 export function collectDecorationRows(
   sources: readonly DevtoolsDecorationSource[],
-  plugin: string,
-  kind: string,
-  limit: number
+  { plugin, kind, limit }: { plugin: string; kind: string; limit: number }
 ): { rows: readonly DecorationListEntry[]; total: number } {
   const rows: DecorationListEntry[] = []
   let total = 0
@@ -19,13 +17,12 @@ export function collectDecorationRows(
     if (plugin && source.pluginKey !== plugin) continue
     if (kind === 'all') {
       total += source.ranges.length
-      const count = Math.min(source.ranges.length, Math.max(0, limit - rows.length))
-      for (let index = 0; index < count; index++) {
-        rows.push({ id: `${source.id}:${index}`, source, range: source.ranges[index]! })
+      for (const [index, range] of source.ranges.entries()) {
+        if (rows.length >= limit) break
+        rows.push({ id: `${source.id}:${index}`, source, range })
       }
     } else {
-      for (let index = 0; index < source.ranges.length; index++) {
-        const range = source.ranges[index]!
+      for (const [index, range] of source.ranges.entries()) {
         if (range.kind !== kind) continue
         total++
         if (rows.length < limit) rows.push({ id: `${source.id}:${index}`, source, range })

@@ -1,6 +1,6 @@
 import { createSolidPlugin } from '@tanstack/devtools-utils/solid'
 import type { EditorView } from 'prosemirror-view'
-import { type JSX } from 'solid-js'
+import type { JSX } from 'solid-js'
 
 import { resolveProseMirrorDevtoolsPluginMetadata } from '../panel-props'
 import type { CreateProseMirrorDevtoolsPluginOptions } from '../types'

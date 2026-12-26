@@ -10,7 +10,11 @@ import {
 import { instrumentProseMirrorNodeViews, instrumentProseMirrorPlugins } from '../../core/instrument'
 import { createDevtoolsSessionId } from '../../core/session-id'
 import { prosemirrorDevtoolsStore } from '../../core/store/create-devtools-store'
-import type { AttachProseMirrorDevtoolsOptions } from '../../core/types'
+import type {
+  AttachProseMirrorDevtoolsOptions,
+  InstrumentPluginsOptions,
+  RegisterProseMirrorInstanceOptions
+} from '../../core/types'
 
 /** The part of a Tiptap editor used by the adapter. */
 export interface TiptapDevtoolsEditor {
@@ -64,7 +68,6 @@ function findPropertyDescriptor(target: object, property: PropertyKey): Property
   return null
 }
 
-/** Replaces an ExtensionManager getter with one that transforms its result. Returns a restore. */
 function interceptGetter(
   manager: object,
   property: 'plugins' | 'nodeViews',
@@ -86,9 +89,9 @@ function interceptGetter(
   const replacementDescriptor: PropertyDescriptor = {
     configurable: true,
     enumerable: sourceDescriptor.enumerable ?? false,
-    get: instrumentedGet,
-    ...(sourceDescriptor.set ? { set: sourceDescriptor.set } : {})
+    get: instrumentedGet
   }
+  if (sourceDescriptor.set) replacementDescriptor.set = sourceDescriptor.set
 
   try {
     Object.defineProperty(manager, property, replacementDescriptor)
@@ -117,19 +120,29 @@ function interceptGetter(
         Reflect.deleteProperty(manager, property)
       }
     } catch (error) {
+      // oxlint-disable-next-line no-console -- Report a failed Tiptap cleanup without masking the original exception.
       console.error(`[prosemirror-inspector] Could not restore Tiptap's ${property} getter.`, error)
     }
   }
 }
 
-function installPluginInstrumentation(
-  editor: TiptapDevtoolsEditor,
-  options: TiptapDevtoolsOptions,
-  diagnostics: DevtoolsDiagnosticsController | undefined,
-  sessionId: string,
-  isActive: () => boolean,
+interface Instrumentation {
+  editor: TiptapDevtoolsEditor
+  options: TiptapDevtoolsOptions
+  diagnostics: DevtoolsDiagnosticsController | undefined
+  sessionId: string
+  isActive: () => boolean
   onPluginsCreated: () => void
-): () => void {
+}
+
+function installPluginInstrumentation({
+  editor,
+  options,
+  diagnostics,
+  sessionId,
+  isActive,
+  onPluginsCreated
+}: Instrumentation): () => void {
   const manager = editor.extensionManager
   if (!manager || (typeof manager !== 'object' && typeof manager !== 'function')) {
     throw new Error(
@@ -137,19 +150,18 @@ function installPluginInstrumentation(
     )
   }
 
-  const instrumentationOptions = {
+  const instrumentationOptions: InstrumentPluginsOptions = {
     instanceId: options.id,
     sessionId,
-    isActive,
-    ...(options.store ? { store: options.store } : {}),
-    ...(diagnostics ? { diagnostics } : {})
+    isActive
   }
+  if (options.store) instrumentationOptions.store = options.store
+  if (diagnostics) instrumentationOptions.diagnostics = diagnostics
   const restorePlugins = interceptGetter(manager, 'plugins', (plugins) => {
     if (!isActive() || !Array.isArray(plugins)) return plugins
-    const instrumented = instrumentProseMirrorPlugins(plugins as Plugin[], {
-      ...instrumentationOptions,
-      ...(options.getPluginLabel ? { getPluginLabel: options.getPluginLabel } : {})
-    })
+    const pluginOptions = { ...instrumentationOptions }
+    if (options.getPluginLabel) pluginOptions.getPluginLabel = options.getPluginLabel
+    const instrumented = instrumentProseMirrorPlugins(plugins, pluginOptions)
     onPluginsCreated()
     return instrumented
   })
@@ -159,8 +171,6 @@ function installPluginInstrumentation(
         'Set instrumentPlugins to false to attach without plugin-hook timings.'
     )
   }
-  // Tiptap passes extension node views to the EditorView directly, not through a plugin.
-  // Each read of the getter builds fresh constructors, so wrapping its result never stacks.
   let restoreNodeViews: (() => void) | null
   try {
     restoreNodeViews = interceptGetter(manager, 'nodeViews', (nodeViews) =>
@@ -199,7 +209,6 @@ function readyView(editor: TiptapDevtoolsEditor): EditorView | null {
     }
     return view
   } catch {
-    // Tiptap 3 exposes a throwing proxy before the real EditorView is mounted.
     return null
   }
 }
@@ -214,12 +223,12 @@ function createTiptapIntegration(
   editor: TiptapDevtoolsEditor,
   options: TiptapDevtoolsOptions
 ): TiptapIntegration {
-  // Options are read in place: an application may define fields such as `inspectors` as getters.
   const requested = options.diagnostics
   let ownedDiagnostics: DevtoolsDiagnosticsController | undefined
   let diagnostics: DevtoolsDiagnosticsController | undefined
-  if (isDiagnosticsController(requested)) diagnostics = requested
-  else if (requested) {
+  if (isDiagnosticsController(requested)) {
+    diagnostics = requested
+  } else if (requested) {
     ownedDiagnostics = createProseMirrorDevtoolsDiagnostics(requested === true ? {} : requested)
     diagnostics = ownedDiagnostics
   }
@@ -254,31 +263,21 @@ function createTiptapIntegration(
       releaseRecorder()
 
       const store = options.store ?? prosemirrorDevtoolsStore
-      const registrationOptions = {
-        id: options.id,
-        view,
-        sessionId,
-        ...(diagnostics ? { diagnostics } : {}),
-        ...(options.inspectors === undefined ? {} : { inspectors: options.inspectors }),
-        ...(options.getState === undefined ? {} : { getState: options.getState }),
-        ...(options.captureProfile === undefined ? {} : { captureProfile: options.captureProfile }),
-        ...(options.label === undefined ? {} : { label: options.label }),
-        ...(options.transactionLimit === undefined
-          ? {}
-          : { transactionLimit: options.transactionLimit })
-      }
-      const nextUnregister = store.register(registrationOptions)
-      const recorderOptions: AttachProseMirrorDevtoolsOptions = {
-        ...registrationOptions,
-        ...(options.store ? { store: options.store } : {}),
-        ...(options.performanceMarks === undefined
-          ? {}
-          : { performanceMarks: options.performanceMarks }),
-        ...(options.performanceExtension === undefined
-          ? {}
-          : { performanceExtension: options.performanceExtension })
-      }
+      const registration: RegisterProseMirrorInstanceOptions = { id: options.id, view, sessionId }
+      const { inspectors, getState, captureProfile, label, transactionLimit } = options
+      if (diagnostics) registration.diagnostics = diagnostics
+      if (inspectors !== undefined) registration.inspectors = inspectors
+      if (getState !== undefined) registration.getState = getState
+      if (captureProfile !== undefined) registration.captureProfile = captureProfile
+      if (label !== undefined) registration.label = label
+      if (transactionLimit !== undefined) registration.transactionLimit = transactionLimit
+      const nextUnregister = store.register(registration)
       try {
+        const { performanceMarks, performanceExtension } = options
+        const recorderOptions: AttachProseMirrorDevtoolsOptions = { ...registration, store }
+        if (performanceMarks !== undefined) recorderOptions.performanceMarks = performanceMarks
+        if (performanceExtension !== undefined)
+          recorderOptions.performanceExtension = performanceExtension
         recorder = createProseMirrorDispatchRecorder(recorderOptions)
         unregister = nextUnregister
         registeredView = view
@@ -301,14 +300,14 @@ function createTiptapIntegration(
     options,
     setup() {
       if (options.instrumentPlugins !== false) {
-        restorePluginGetter = installPluginInstrumentation(
+        restorePluginGetter = installPluginInstrumentation({
           editor,
           options,
           diagnostics,
           sessionId,
-          () => phase === 'active',
-          registerWhenReady
-        )
+          isActive: () => phase === 'active',
+          onPluginsCreated: registerWhenReady
+        })
       }
       registerWhenReady()
     },

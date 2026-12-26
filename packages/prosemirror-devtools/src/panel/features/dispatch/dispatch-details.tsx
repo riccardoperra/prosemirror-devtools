@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Show, type JSX } from 'solid-js'
+import { createMemo, createSignal, untrack, For, Show, type JSX } from 'solid-js'
 
 import type {
   AppliedTransactionRecord,
@@ -7,54 +7,59 @@ import type {
 } from '../../../core/types'
 import { formatMs } from '../../formatters'
 import { JsonTree } from '../../json-tree'
-import { panelStyles } from '../../styles'
 import { Badge } from '../../ui/badge'
 import { EmptyState } from '../../ui/empty-state'
+import * as ui from '../../ui/layout'
+
+import panelStyles from '../../panel.module.css'
+import dataStyles from '../../ui/data.module.css'
+import rowStyles from '../../ui/rows.module.css'
+import surfaceStyles from '../../ui/surfaces.module.css'
 
 interface AppliedTransactionProps {
   transaction: AppliedTransactionRecord
 }
 
 function AppliedTransaction(props: AppliedTransactionProps): JSX.Element {
-  const [open, setOpen] = createSignal(props.transaction.index === 0)
+  const [open, setOpen] = createSignal(untrack(() => props.transaction.index === 0))
 
   return (
     <details
-      class={panelStyles.pmTransactionRecord}
+      class={dataStyles.pmTransactionRecord}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       open={open()}
     >
       <summary>
-        <span class={panelStyles.pmTransactionKind}>
+        <span class={dataStyles.pmTransactionKind}>
           {props.transaction.appended ? 'Appended' : 'Root'}
         </span>
         <strong>Transaction {props.transaction.index + 1}</strong>
-        <span class={panelStyles.pmSpacer} />
+        <span class={surfaceStyles.pmSpacer} />
         <Show when={props.transaction.docChanged}>
-          <Badge tone="green">doc</Badge>
+          <Badge tone="success">doc</Badge>
         </Show>
         <Show when={props.transaction.selectionSet}>
-          <Badge tone="blue">selection</Badge>
+          <Badge tone="info">selection</Badge>
         </Show>
         <Show when={props.transaction.storedMarksSet}>
           <Badge>marks</Badge>
         </Show>
-        <span class={panelStyles.pmRowDetail}>
+        <span {...ui.metadata}>
           {props.transaction.steps.length} {props.transaction.steps.length === 1 ? 'step' : 'steps'}
         </span>
       </summary>
       <Show when={open()}>
-        <div class={panelStyles.pmTransactionPayload}>
+        <div class={dataStyles.pmTransactionPayload}>
           <section>
-            <div class={panelStyles.pmDetailHeading}>
-              <span class={panelStyles.pmSectionTitle}>Steps</span>
+            <div {...ui.sectionHeading}>
+              <span {...ui.sectionTitle}>Steps</span>
               <Badge>{props.transaction.steps.length}</Badge>
             </div>
             <JsonTree defaultExpandedDepth={4} value={props.transaction.steps} />
           </section>
           <section>
-            <div class={panelStyles.pmDetailHeading}>
-              <span class={panelStyles.pmSectionTitle}>Metadata</span>
+            <div {...ui.sectionHeading}>
+              <span {...ui.sectionTitle}>Metadata</span>
               <Badge>{Object.keys(props.transaction.meta).length}</Badge>
             </div>
             <JsonTree defaultExpandedDepth={4} value={props.transaction.meta} />
@@ -81,7 +86,7 @@ export function AppliedTransactions(props: AppliedTransactionsProps): JSX.Elemen
         </EmptyState>
       }
     >
-      <div class={panelStyles.pmTransactionStack}>
+      <div class={dataStyles.pmTransactionStack}>
         <For each={props.record.transactions}>
           {(transaction) => <AppliedTransaction transaction={transaction} />}
         </For>
@@ -99,9 +104,9 @@ export function DispatchDocuments(props: DispatchDocumentsProps): JSX.Element {
 
   return (
     <>
-      <section class={panelStyles.pmSelectionDetail}>
-        <div class={panelStyles.pmDetailHeading}>
-          <span class={panelStyles.pmSectionTitle}>Selection</span>
+      <section class={dataStyles.pmSelectionDetail}>
+        <div {...ui.sectionHeading}>
+          <span {...ui.sectionTitle}>Selection</span>
         </div>
         <JsonTree
           defaultExpandedDepth={4}
@@ -112,25 +117,25 @@ export function DispatchDocuments(props: DispatchDocumentsProps): JSX.Element {
         />
       </section>
       <details
-        class={panelStyles.pmDisclosure}
+        class={dataStyles.pmDisclosure}
         onToggle={(event) => setOpen(event.currentTarget.open)}
         open={open()}
       >
         <summary>
-          <span class={panelStyles.pmSectionTitle}>Documents</span>
-          <span class={panelStyles.pmRowDetail}>Before and after JSON</span>
+          <span {...ui.sectionTitle}>Documents</span>
+          <span {...ui.metadata}>Before and after JSON</span>
         </summary>
         <Show when={open()}>
-          <div class={panelStyles.pmDetailColumns}>
+          <div class={rowStyles.pmDetailColumns}>
             <section>
-              <div class={panelStyles.pmDetailHeading}>
-                <span class={panelStyles.pmSectionTitle}>Before</span>
+              <div {...ui.sectionHeading}>
+                <span {...ui.sectionTitle}>Before</span>
               </div>
               <JsonTree defaultExpandedDepth={2} value={props.record.docBefore} />
             </section>
             <section>
-              <div class={panelStyles.pmDetailHeading}>
-                <span class={panelStyles.pmSectionTitle}>After</span>
+              <div {...ui.sectionHeading}>
+                <span {...ui.sectionTitle}>After</span>
               </div>
               <JsonTree defaultExpandedDepth={2} value={props.record.docAfter} />
             </section>
@@ -152,24 +157,24 @@ export function DispatchMarkers(props: DispatchMarkersProps): JSX.Element {
 
   return (
     <Show when={orderedMarkers().length > 0}>
-      <section aria-label="Custom markers" class={panelStyles.pmMarkerSection}>
+      <section aria-label="Custom markers" {...ui.group}>
         <div class={panelStyles.pmWorkspaceHeading}>
-          <span class={panelStyles.pmSectionTitle}>Markers</span>
+          <span {...ui.sectionTitle}>Markers</span>
           <Badge>{orderedMarkers().length}</Badge>
         </div>
         <For each={orderedMarkers()}>
           {(marker) => (
-            <div class={panelStyles.pmMarkerEntry} data-tone={marker.tone}>
-              <div class={panelStyles.pmMarkerRow}>
-                <i aria-hidden="true" class={panelStyles.pmStatusDot} />
-                <span class={panelStyles.pmRowMain}>
-                  <span class={panelStyles.pmRowTitle}>{marker.label}</span>
-                  <span class={panelStyles.pmRowDetail}>
+            <div class={dataStyles.pmMarkerEntry} data-tone={marker.tone}>
+              <div class={dataStyles.pmMarkerRow}>
+                <i aria-hidden="true" class={dataStyles.pmStatusDot} />
+                <span class={rowStyles.pmRowMain}>
+                  <span {...ui.rowTitle}>{marker.label}</span>
+                  <span {...ui.metadata}>
                     {marker.category ?? 'custom'} · at {formatMs(marker.startOffset)}
                   </span>
                 </span>
-                <span class={panelStyles.pmMono}>
-                  {marker.duration == null ? 'point' : formatMs(marker.duration)}
+                <span class={dataStyles.pmMarkerTime}>
+                  {marker.duration === null ? 'point' : formatMs(marker.duration)}
                 </span>
               </div>
               <Show when={marker.data !== undefined}>

@@ -4,7 +4,7 @@ import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { attachProseMirrorDevtools, createProseMirrorDevtoolsStore } from '../src/core'
-import { describePosition } from '../src/panel/features/selection/selection-view'
+import { describePosition } from '../src/panel/features/selection/position'
 import { ProseMirrorDevtoolsPanel } from '../src/panel/panel'
 import { createTestState, createTestView } from './helpers'
 
@@ -50,7 +50,7 @@ describe('Selection panel', () => {
   })
 
   it('shows backward, node, all and cursor selections with one card per endpoint', () => {
-    const state = createTestState('hello')
+    const state = createTestState({ text: 'hello' })
     const view = createTestView(
       state.apply(state.tr.setSelection(TextSelection.create(state.doc, 5, 2)))
     )

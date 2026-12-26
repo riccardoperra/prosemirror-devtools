@@ -1,9 +1,10 @@
 import type { Node as ProseMirrorNode } from 'prosemirror-model'
-import { createMemo, createSignal, Index, Show, type JSX } from 'solid-js'
+import { createMemo, createSignal, untrack, Index, Show, type JSX } from 'solid-js'
 
-import { panelStyles } from '../../styles'
 import { Badge } from '../../ui/badge'
 import type { NodeTarget } from '../inspector/node-picker'
+
+import documentStyles from './document.module.css'
 
 export type DocumentSelectionRange = Readonly<{
   empty: boolean
@@ -30,18 +31,16 @@ export function getDocumentNodeRange(
 }
 
 function getSelectionCoverage(
-  node: ProseMirrorNode,
-  pos: number,
-  isRoot: boolean,
+  includeBoundaries: boolean,
+  range: { from: number; to: number },
   selection: DocumentSelectionRange
 ): SelectionCoverage {
   if (selection.empty) return null
 
-  const range = getDocumentNodeRange(node, pos, isRoot)
   if (selection.to <= range.from || selection.from >= range.to) return null
 
-  const contentFrom = isRoot || node.isText || node.isLeaf ? range.from : range.from + 1
-  const contentTo = isRoot || node.isText || node.isLeaf ? range.to : range.to - 1
+  const contentFrom = includeBoundaries ? range.from : range.from + 1
+  const contentTo = includeBoundaries ? range.to : range.to - 1
 
   return selection.from <= contentFrom && selection.to >= contentTo ? 'full' : 'partial'
 }
@@ -60,11 +59,13 @@ interface DocumentTreeProps {
 }
 
 export function DocumentTree(props: DocumentTreeProps): JSX.Element {
-  const [expanded, setExpanded] = createSignal(props.depth < 2 && props.node.childCount <= 50)
+  const [expanded, setExpanded] = createSignal(
+    untrack(() => props.depth < 2 && props.node.childCount <= 50)
+  )
   const isRoot = createMemo(() => props.depth === 0)
   const range = createMemo(() => getDocumentNodeRange(props.node, props.pos, isRoot()))
   const selectionCoverage = createMemo(() =>
-    getSelectionCoverage(props.node, props.pos, isRoot(), props.selection)
+    getSelectionCoverage(isRoot() || props.node.isLeaf, range(), props.selection)
   )
   const children = createMemo(() => {
     const result: Array<{ node: ProseMirrorNode; pos: number }> = []
@@ -80,9 +81,9 @@ export function DocumentTree(props: DocumentTreeProps): JSX.Element {
   )
 
   return (
-    <div class={panelStyles.pmDocTreeItem}>
+    <div class={documentStyles.pmDocTreeItem}>
       <div
-        class={panelStyles.pmDocRow}
+        class={documentStyles.pmDocRow}
         data-editor-selection={selectionCoverage() ?? undefined}
         data-inspected={isInspected()}
         data-node-type={props.node.type.name}
@@ -93,7 +94,7 @@ export function DocumentTree(props: DocumentTreeProps): JSX.Element {
         <Show
           when={props.node.childCount > 0}
           fallback={
-            <span aria-hidden="true" class={panelStyles.pmNodeCaret}>
+            <span aria-hidden="true" class={documentStyles.pmNodeCaret}>
               ·
             </span>
           }
@@ -103,7 +104,7 @@ export function DocumentTree(props: DocumentTreeProps): JSX.Element {
             aria-label={
               expanded() ? `Collapse ${props.node.type.name}` : `Expand ${props.node.type.name}`
             }
-            class={panelStyles.pmNodeCaret}
+            class={documentStyles.pmNodeCaret}
             onClick={() => setExpanded((current) => !current)}
             type="button"
           >
@@ -112,7 +113,7 @@ export function DocumentTree(props: DocumentTreeProps): JSX.Element {
         </Show>
         <button
           aria-pressed={isInspected()}
-          class={panelStyles.pmDocRowMain}
+          class={documentStyles.pmDocRowMain}
           onClick={() => props.onSelect(props.node, props.pos)}
           onDblClick={() => props.onReveal(props.pos)}
           onKeyDown={(event) => {
@@ -130,9 +131,9 @@ export function DocumentTree(props: DocumentTreeProps): JSX.Element {
           title="Inspect this node. Double-click or press R to reveal it in the editor."
           type="button"
         >
-          <span class={panelStyles.pmNodeName}>{props.node.type.name}</span>
+          <span class={documentStyles.pmNodeName}>{props.node.type.name}</span>
           <Show when={text()}>
-            <span class={panelStyles.pmNodeText}>{previewText(text())}</span>
+            <span class={documentStyles.pmNodeText}>{previewText(text())}</span>
           </Show>
           <Show when={props.node.marks.length > 0}>
             <Badge>{props.node.marks.map((mark) => mark.type.name).join('+')}</Badge>
@@ -140,14 +141,14 @@ export function DocumentTree(props: DocumentTreeProps): JSX.Element {
         </button>
         <Show when={selectionCoverage()}>
           {(coverage) => (
-            <span class={panelStyles.pmNodeSelectionLabel} data-coverage={coverage()}>
+            <span class={documentStyles.pmNodeSelectionLabel} data-coverage={coverage()}>
               {coverage() === 'full' ? 'selected' : 'partial'}
             </span>
           )}
         </Show>
         <span
           aria-label={`Open position ${range().from}, close position ${range().to}`}
-          class={panelStyles.pmNodeRange}
+          class={documentStyles.pmNodeRange}
           title={`Node range [${range().from}, ${range().to})`}
         >
           <span>{range().from}</span>
@@ -156,7 +157,7 @@ export function DocumentTree(props: DocumentTreeProps): JSX.Element {
         </span>
         <button
           aria-label={`Select ${props.node.type.name} node in the editor`}
-          class={panelStyles.pmNodeSelectAction}
+          class={documentStyles.pmNodeSelectAction}
           onClick={() => {
             props.onSelect(props.node, props.pos)
             props.onSelectNode(props.node, props.pos)

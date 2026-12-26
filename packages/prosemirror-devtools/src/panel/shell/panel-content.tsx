@@ -29,10 +29,11 @@ import {
 import type { ExternalPanelDefinition } from '../panel-registry'
 import type { ProseMirrorDevtoolsTab } from '../panel.types'
 import { useActiveInstance } from '../store/selectors'
-import { panelStyles } from '../styles'
 import { EmptyState, NoInstancesState } from '../ui/empty-state'
 import { HistoricalPanel } from './historical-panel'
 import { InspectionContextView } from './inspection-context-view'
+
+import navigationStyles from './navigation.module.css'
 
 const PerformanceView = lazy(async () => {
   const module = await import('../features/performance/performance-view')
@@ -90,7 +91,7 @@ function ExtensionPanelView(props: ExtensionPanelViewProps): JSX.Element {
 
   return (
     <div
-      class={panelStyles.pmExtensionPanel}
+      class={navigationStyles.pmExtensionPanel}
       data-extension-id={props.definition.extensionId}
       data-panel-id={props.definition.id}
       ref={(element) => {
@@ -182,7 +183,8 @@ export function PanelContent(props: PanelContentProps): JSX.Element {
   })
   const builtinDefinition = createMemo(() => {
     const current = definition()
-    return current?.kind === 'builtin' ? current : undefined
+    const instance = activeInstance()
+    return instance && current?.kind === 'builtin' ? { instance, tab: current.id } : undefined
   })
   const showEmptyState = createMemo(
     () => !activeInstance() && (definition()?.requiresInstance ?? true)
@@ -191,7 +193,7 @@ export function PanelContent(props: PanelContentProps): JSX.Element {
   return (
     <div
       aria-labelledby={meta.tabId(navigation.activePanel())}
-      class={panelStyles.pmBody}
+      class={navigationStyles.pmBody}
       id={meta.tabPanelId}
       role="tabpanel"
       tabIndex={0}
@@ -200,17 +202,19 @@ export function PanelContent(props: PanelContentProps): JSX.Element {
         <Show
           when={extensionDefinition()}
           fallback={
-            <Show when={activeInstance() && builtinDefinition()} fallback={<NoInstancesState />}>
-              <ActivePanelView
-                instance={activeInstance()!}
-                onClearHistory={() => {
-                  const instance = activeInstance()
-                  if (instance) actions.clearTransactions(instance.id)
-                }}
-                performanceDetailThresholdMs={props.performanceDetailThresholdMs}
-                performanceFrameBudgetMs={props.performanceFrameBudgetMs}
-                tab={builtinDefinition()!.id}
-              />
+            <Show when={builtinDefinition()} fallback={<NoInstancesState />}>
+              {(builtin) => (
+                <ActivePanelView
+                  instance={builtin().instance}
+                  onClearHistory={() => {
+                    const instance = activeInstance()
+                    if (instance) actions.clearTransactions(instance.id)
+                  }}
+                  performanceDetailThresholdMs={props.performanceDetailThresholdMs}
+                  performanceFrameBudgetMs={props.performanceFrameBudgetMs}
+                  tab={builtin().tab}
+                />
+              )}
             </Show>
           }
         >

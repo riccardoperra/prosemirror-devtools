@@ -26,9 +26,7 @@ export type DocumentDiff = Readonly<{
 
 const MAX_LINES = 400
 const MAX_LINE = 160
-/** Characters kept around a change when a long field change is cropped. */
 const CONTEXT = 48
-/** Above this many child pairs, children are paired in order instead of aligned. */
 const MAX_ALIGN = 4096
 
 class LineWriter {
@@ -42,7 +40,9 @@ class LineWriter {
     }
     if (line.text.length > MAX_LINE && !line.highlight) {
       this.lines.push({ ...line, text: `${line.text.slice(0, MAX_LINE)}…`, full: line.text })
-    } else this.lines.push(line)
+    } else {
+      this.lines.push(line)
+    }
   }
 }
 
@@ -55,7 +55,7 @@ function json(value: unknown): string {
 }
 
 function sameAttrs(a: ProseMirrorNode, b: ProseMirrorNode): boolean {
-  return json(a.attrs) === json(b.attrs)
+  return a.hasMarkup(a.type, b.attrs, a.marks)
 }
 
 function label(node: ProseMirrorNode): string {
@@ -64,7 +64,6 @@ function label(node: ProseMirrorNode): string {
   return JSON.stringify(text.length > 20 ? `${text.slice(0, 20)}…` : text)
 }
 
-/** Lengths of the common prefix and of the common suffix after it. */
 function commonEnds(a: string, b: string): [number, number] {
   const limit = Math.min(a.length, b.length)
   let prefix = 0
@@ -74,15 +73,21 @@ function commonEnds(a: string, b: string): [number, number] {
   return [prefix, suffix]
 }
 
-/** One side of a field change, cropped around the change when it is long. */
-function fieldLine(
-  kind: 'add' | 'del',
-  depth: number,
-  key: string,
-  value: string,
-  start: number,
+function fieldLine({
+  kind,
+  depth,
+  key,
+  value,
+  start,
+  end
+}: {
+  kind: 'add' | 'del'
+  depth: number
+  key: string
+  value: string
+  start: number
   end: number
-): DiffLine {
+}): DiffLine {
   const head = `"${key}": `
   let text = value
   let from = start
@@ -95,20 +100,25 @@ function fieldLine(
     from = start - cropStart + before.length
     to = end - cropStart + before.length
   }
-  return {
+  const line: DiffLine = {
     kind,
     depth,
     text: head + text,
-    highlight: [head.length + from, head.length + to],
-    ...(text === value ? {} : { full: head + value })
+    highlight: [head.length + from, head.length + to]
   }
+  return text === value ? line : { ...line, full: head + value }
 }
 
-/** A field that differs: the old and the new value, with the changed characters marked. */
-function fieldChange(out: LineWriter, depth: number, key: string, before: string, after: string) {
-  const [prefix, suffix] = commonEnds(before, after)
-  out.push(fieldLine('del', depth, key, before, prefix, before.length - suffix))
-  out.push(fieldLine('add', depth, key, after, prefix, after.length - suffix))
+function fieldChange(
+  out: LineWriter,
+  depth: number,
+  { key, before, after }: { key: string; before: string; after: string }
+) {
+  const [start, suffix] = commonEnds(before, after)
+  out.push(
+    fieldLine({ kind: 'del', depth, key, value: before, start, end: before.length - suffix })
+  )
+  out.push(fieldLine({ kind: 'add', depth, key, value: after, start, end: after.length - suffix }))
 }
 
 function fold(out: LineWriter, depth: number, nodes: readonly ProseMirrorNode[]): void {
@@ -127,7 +137,11 @@ function range(pos: number, node: ProseMirrorNode): string {
 
 type Positioned = { node: ProseMirrorNode; pos: number }
 
-function wholeNode(out: LineWriter, kind: 'add' | 'del', depth: number, entry: Positioned): void {
+function wholeNode(
+  out: LineWriter,
+  depth: number,
+  { kind, entry }: Exclude<Operation, { kind: 'pair' }>
+): void {
   out.push({ kind, depth, text: json(entry.node.toJSON()), note: range(entry.pos, entry.node) })
 }
 
@@ -137,10 +151,6 @@ function children(fragment: Fragment, start: number): Positioned[] {
   return result
 }
 
-/**
- * How alike two siblings are: 0 for different types, 3 when equal, else between 1 and 2.5 by
- * shared text at the ends and equal marks. Pairs above 0 are diffed field by field.
- */
 function similarity(a: ProseMirrorNode, b: ProseMirrorNode): number {
   if (a === b || a.eq(b)) return 3
   if (a.type !== b.type) return 0
@@ -157,65 +167,76 @@ type Operation =
   | { kind: 'del'; entry: Positioned }
   | { kind: 'add'; entry: Positioned }
 
-/**
- * Aligns two runs of siblings so that equal and similar nodes face each other, as a weighted
- * longest common subsequence. Unmatched nodes are additions or removals.
- */
-function align(removed: readonly Positioned[], added: readonly Positioned[]): Operation[] {
-  const rows = removed.length
-  const columns = added.length
-  if (rows * columns > MAX_ALIGN) {
-    const operations: Operation[] = []
-    const paired = Math.min(rows, columns)
-    for (let index = 0; index < paired; index++) {
-      operations.push({ kind: 'pair', before: removed[index]!, after: added[index]! })
-    }
-    removed.slice(paired).forEach((entry) => operations.push({ kind: 'del', entry }))
-    added.slice(paired).forEach((entry) => operations.push({ kind: 'add', entry }))
-    return operations
-  }
-  const scores = Array.from({ length: rows + 1 }, () => new Float64Array(columns + 1))
-  const weights = removed.map((left) => added.map((right) => similarity(left.node, right.node)))
-  for (let i = rows - 1; i >= 0; i--) {
-    for (let j = columns - 1; j >= 0; j--) {
-      const weight = weights[i]![j]!
-      scores[i]![j] = Math.max(
-        scores[i + 1]![j]!,
-        scores[i]![j + 1]!,
-        weight > 0 ? weight + scores[i + 1]![j + 1]! : 0
-      )
-    }
-  }
+function pairInOrder(removed: readonly Positioned[], added: readonly Positioned[]): Operation[] {
   const operations: Operation[] = []
-  let i = 0
-  let j = 0
-  while (i < rows && j < columns) {
-    const weight = weights[i]![j]!
-    if (weight > 0 && scores[i]![j] === weight + scores[i + 1]![j + 1]!) {
-      operations.push({ kind: 'pair', before: removed[i++]!, after: added[j++]! })
-    } else if (scores[i + 1]![j]! >= scores[i]![j + 1]!) {
-      operations.push({ kind: 'del', entry: removed[i++]! })
-    } else {
-      operations.push({ kind: 'add', entry: added[j++]! })
-    }
+  for (const [index, before] of removed.entries()) {
+    const after = added[index]
+    operations.push(after ? { kind: 'pair', before, after } : { kind: 'del', entry: before })
   }
-  while (i < rows) operations.push({ kind: 'del', entry: removed[i++]! })
-  while (j < columns) operations.push({ kind: 'add', entry: added[j++]! })
+  for (const entry of added.slice(removed.length)) operations.push({ kind: 'add', entry })
   return operations
 }
 
-function diffFragment(
-  out: LineWriter,
-  depth: number,
-  a: Fragment,
-  aStart: number,
-  b: Fragment,
-  bStart: number
-): void {
-  const left = children(a, aStart)
-  const right = children(b, bStart)
-  const same = (i: number, j: number): boolean =>
-    left[i]!.node === right[j]!.node || left[i]!.node.eq(right[j]!.node)
+function alignmentScores(removed: readonly Positioned[], added: readonly Positioned[]) {
+  const stride = added.length + 1
+  const scores = new Float64Array((removed.length + 1) * stride)
+  const score = (i: number, j: number) => scores[i * stride + j] ?? 0
+  for (let i = removed.length - 1; i >= 0; i--) {
+    const left = removed[i]
+    if (!left) continue
+    for (let j = added.length - 1; j >= 0; j--) {
+      const right = added[j]
+      if (!right) continue
+      const weight = similarity(left.node, right.node)
+      scores[i * stride + j] = Math.max(
+        score(i + 1, j),
+        score(i, j + 1),
+        weight + score(i + 1, j + 1)
+      )
+    }
+  }
+  return score
+}
+
+function align(removed: readonly Positioned[], added: readonly Positioned[]): Operation[] {
+  const cells = removed.length * added.length
+  if (!cells || cells > MAX_ALIGN) return pairInOrder(removed, added)
+  const score = alignmentScores(removed, added)
+  const operations: Operation[] = []
+  let i = 0
+  let j = 0
+  while (i < removed.length && j < added.length) {
+    const before = removed[i]
+    const after = added[j]
+    if (!before || !after) break
+    const weight = similarity(before.node, after.node)
+    if (weight > 0 && score(i, j) === weight + score(i + 1, j + 1)) {
+      operations.push({ kind: 'pair', before, after })
+      i++
+      j++
+    } else if (score(i + 1, j) >= score(i, j + 1)) {
+      operations.push({ kind: 'del', entry: before })
+      i++
+    } else {
+      operations.push({ kind: 'add', entry: after })
+      j++
+    }
+  }
+  for (const entry of removed.slice(i)) operations.push({ kind: 'del', entry })
+  for (const entry of added.slice(j)) operations.push({ kind: 'add', entry })
+  return operations
+}
+
+type NodePair = { before: Positioned; after: Positioned }
+
+function diffFragment(out: LineWriter, depth: number, pair: NodePair): void {
+  const left = children(pair.before.node.content, pair.before.pos)
+  const right = children(pair.after.node.content, pair.after.pos)
+  const same = (i: number, j: number): boolean => {
+    const a = left[i]
+    const b = right[j]
+    return !!a && !!b && a.node.eq(b.node)
+  }
   let prefix = 0
   while (prefix < left.length && prefix < right.length && same(prefix, prefix)) prefix++
   let suffix = 0
@@ -231,7 +252,6 @@ function diffFragment(
     depth,
     left.slice(0, prefix).map(({ node }) => node)
   )
-  // Equal nodes inside the changed run fold too, grouped while they are consecutive.
   let unchanged: ProseMirrorNode[] = []
   const flush = (): void => {
     fold(out, depth, unchanged)
@@ -247,9 +267,10 @@ function diffFragment(
     }
     flush()
     if (operation.kind === 'pair') {
-      const { before, after } = operation
-      diffNode(out, depth, before.node, before.pos, after.node, after.pos)
-    } else wholeNode(out, operation.kind, depth, operation.entry)
+      diffNode(out, depth, operation)
+    } else {
+      wholeNode(out, depth, operation)
+    }
   }
   flush()
   fold(
@@ -259,15 +280,9 @@ function diffFragment(
   )
 }
 
-/** Two nodes of the same type that differ: open the node and show only what changed. */
-function diffNode(
-  out: LineWriter,
-  depth: number,
-  a: ProseMirrorNode,
-  aPos: number,
-  b: ProseMirrorNode,
-  bPos: number
-): void {
+function diffNode(out: LineWriter, depth: number, { before, after }: NodePair): void {
+  const { node: a, pos: aPos } = before
+  const { node: b, pos: bPos } = after
   const oldRange = range(aPos, a)
   const newRange = range(bPos, b)
   out.push({
@@ -276,28 +291,35 @@ function diffNode(
     text: `{ "type": ${JSON.stringify(a.type.name)}`,
     note: oldRange === newRange ? oldRange : `${oldRange} → ${newRange}`
   })
-  if (!sameAttrs(a, b)) fieldChange(out, depth + 1, 'attrs', json(a.attrs), json(b.attrs))
+  if (!sameAttrs(a, b))
+    fieldChange(out, depth + 1, { key: 'attrs', before: json(a.attrs), after: json(b.attrs) })
   if (!Mark.sameSet(a.marks, b.marks)) {
     const marks = (node: ProseMirrorNode) => json(node.marks.map((mark) => mark.toJSON()))
-    fieldChange(out, depth + 1, 'marks', marks(a), marks(b))
+    fieldChange(out, depth + 1, { key: 'marks', before: marks(a), after: marks(b) })
   }
   if (a.isText && a.text !== b.text) {
-    fieldChange(out, depth + 1, 'text', JSON.stringify(a.text), JSON.stringify(b.text))
+    fieldChange(out, depth + 1, {
+      key: 'text',
+      before: JSON.stringify(a.text),
+      after: JSON.stringify(b.text)
+    })
   }
   if (!a.isText && !a.content.eq(b.content)) {
     out.push({ kind: 'same', depth: depth + 1, text: `"content": [` })
-    diffFragment(out, depth + 2, a.content, aPos + 1, b.content, bPos + 1)
+    diffFragment(out, depth + 2, {
+      before: { node: a, pos: aPos + 1 },
+      after: { node: b, pos: bPos + 1 }
+    })
     out.push({ kind: 'same', depth: depth + 1, text: ']' })
   }
   out.push({ kind: 'same', depth, text: '}' })
 }
 
-/** The region the two documents differ in, as ProseMirror's own content diff finds it. */
 function changedRange(before: ProseMirrorNode, after: ProseMirrorNode): DocumentDiff['range'] {
   const from = before.content.findDiffStart(after.content)
   if (from === null) return null
-  const end = before.content.findDiffEnd(after.content)!
-  // Identical prefixes and suffixes can overlap after inserting or removing repeated content.
+  const end = before.content.findDiffEnd(after.content)
+  if (!end) return null
   const overlap = Math.max(0, from - Math.min(end.a, end.b))
   return { from, oldTo: end.a + overlap, newTo: end.b + overlap }
 }
@@ -305,13 +327,14 @@ function changedRange(before: ProseMirrorNode, after: ProseMirrorNode): Document
 export function diffDocuments(before: ProseMirrorNode, after: ProseMirrorNode): DocumentDiff {
   const out = new LineWriter()
   if (before.type !== after.type) {
-    wholeNode(out, 'del', 0, { node: before, pos: 0 })
-    wholeNode(out, 'add', 0, { node: after, pos: 0 })
+    wholeNode(out, 0, { kind: 'del', entry: { node: before, pos: 0 } })
+    wholeNode(out, 0, { kind: 'add', entry: { node: after, pos: 0 } })
   } else if (!before.eq(after)) {
     if (!sameAttrs(before, after)) {
-      fieldChange(out, 0, 'attrs', json(before.attrs), json(after.attrs))
+      fieldChange(out, 0, { key: 'attrs', before: json(before.attrs), after: json(after.attrs) })
     }
-    if (!before.content.eq(after.content)) diffFragment(out, 0, before.content, 0, after.content, 0)
+    if (!before.content.eq(after.content))
+      diffFragment(out, 0, { before: { node: before, pos: 0 }, after: { node: after, pos: 0 } })
   }
   return { lines: out.lines, range: changedRange(before, after), truncated: out.truncated }
 }

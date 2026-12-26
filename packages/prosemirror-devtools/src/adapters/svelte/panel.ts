@@ -5,7 +5,7 @@ import { ProseMirrorDevtoolsCore } from '../core'
 import { resolveProseMirrorDevtoolsAdapterPanelProps } from '../panel-props'
 import type { ProseMirrorDevtoolsAdapterPanelProps, TanStackDevtoolsTheme } from '../types'
 
-export interface ProseMirrorDevtoolsSvelteInit extends ProseMirrorDevtoolsAdapterPanelProps {}
+export type ProseMirrorDevtoolsSvelteInit = ProseMirrorDevtoolsAdapterPanelProps
 
 export interface ProseMirrorDevtoolsSveltePanelProps {
   theme?: TanStackDevtoolsTheme
@@ -30,7 +30,5 @@ export const ProseMirrorDevtoolsPanel: Component<ProseMirrorDevtoolsSveltePanelP
   props
 ) => {
   const { theme, devtoolsOpen } = resolveProseMirrorDevtoolsAdapterPanelProps(props.devtoolsProps)
-  // The Svelte factory mounts the core once. TanStack can first mount a pane
-  // while the workbench is closed and manage its visibility afterward.
   return SveltePanel(internals, { ...props, theme: props.theme ?? theme, devtoolsOpen })
 }

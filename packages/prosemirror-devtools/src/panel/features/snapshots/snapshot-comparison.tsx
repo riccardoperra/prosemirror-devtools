@@ -1,8 +1,11 @@
 import { For, Show, type JSX } from 'solid-js'
 
 import type { compareSnapshots } from '../../../core/snapshots'
-import { panelStyles } from '../../styles'
+import { dataTable } from '../../ui/controls'
 import { EmptyState } from '../../ui/empty-state'
+import * as ui from '../../ui/layout'
+
+import panelStyles from '../../panel.module.css'
 
 function differenceText(value: unknown): string {
   const text = JSON.stringify(value, null, 2)
@@ -19,7 +22,7 @@ export function SnapshotComparison(props: {
         when={props.comparison.differences.length > 0}
         fallback={<EmptyState>Document, root attributes, and selection are identical.</EmptyState>}
       >
-        <table class={panelStyles.pmTable} aria-label={props.label}>
+        <table {...dataTable} aria-label={props.label}>
           <thead>
             <tr>
               <th scope="col">Path</th>
@@ -51,7 +54,7 @@ export function SnapshotComparison(props: {
         </table>
       </Show>
       <Show when={props.comparison.truncated}>
-        <p role="status" class={panelStyles.pmWarning}>
+        <p role="status" {...ui.warning}>
           Comparison is limited to the first 200 differences.
         </p>
       </Show>

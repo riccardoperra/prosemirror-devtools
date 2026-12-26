@@ -8,10 +8,8 @@ import {
 } from '../src/panel/panel-registry'
 
 function extensionPanel(id: string, title: string, order?: number): DevtoolsExtension {
-  return {
-    id: `${id}-extension`,
-    panels: [{ id, title, ...(order === undefined ? {} : { order }), mount() {} }]
-  }
+  const panel = { id, title, mount() {} }
+  return { id: `${id}-extension`, panels: [order === undefined ? panel : { ...panel, order }] }
 }
 
 describe('panel registry', () => {

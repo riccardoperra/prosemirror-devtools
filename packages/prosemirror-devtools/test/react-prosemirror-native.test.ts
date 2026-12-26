@@ -42,8 +42,11 @@ function NativeEditor({ store }: { store: DevtoolsStore }) {
       model.current = next
       setState(next)
     }
-    if (recorder.current) recorder.current.record(transaction, apply)
-    else apply()
+    if (recorder.current) {
+      recorder.current.record(transaction, apply)
+    } else {
+      apply()
+    }
   }, [])
   return createElement(
     ProseMirror,

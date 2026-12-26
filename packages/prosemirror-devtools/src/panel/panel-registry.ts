@@ -61,7 +61,7 @@ export const BUILTIN_PANELS: readonly BuiltinPanelDefinition[] = [
     id: 'performance',
     title: 'Performance',
     requiresInstance: true,
-    badge: 'transactions',
+    badge: null,
     kind: 'builtin'
   },
   {
@@ -159,7 +159,6 @@ export function resolvePanelRegistry(
       seenPanelIds.add(panel.id)
       const order = panel.order !== undefined && Number.isFinite(panel.order) ? panel.order : 100
       groups.push({
-        // Prefixed so an extension panel id can never collide with a built-in group id.
         id: `extension:${panel.id}`,
         title: panel.title,
         order,

@@ -5,7 +5,7 @@ import { ProseMirrorDevtoolsCore } from '../core'
 import { resolveProseMirrorDevtoolsAdapterPanelProps } from '../panel-props'
 import type { ProseMirrorDevtoolsAdapterPanelProps } from '../types'
 
-export interface ProseMirrorDevtoolsVueInit extends ProseMirrorDevtoolsAdapterPanelProps {}
+export type ProseMirrorDevtoolsVueInit = ProseMirrorDevtoolsAdapterPanelProps
 
 const panelProps: string[] = [
   'activePanel',
@@ -47,4 +47,4 @@ export const ProseMirrorDevtoolsPanel = defineComponent({
 
     return () => h('div', { ref: host, style: { height: '100%' } })
   }
-}) as unknown as DefineComponent<ProseMirrorDevtoolsVueInit, {}, unknown>
+}) as unknown as DefineComponent<ProseMirrorDevtoolsVueInit, Record<never, never>, unknown>

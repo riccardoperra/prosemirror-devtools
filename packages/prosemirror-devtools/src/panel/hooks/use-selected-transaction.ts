@@ -23,9 +23,6 @@ export function useSelectedTransaction(
       }
     }
   }
-  // `null` is an intentional "follow latest" mode rather than a snapshot of the latest id. Storing
-  // the id itself would become stale as soon as another dispatch is appended. Selecting an older
-  // record leaves follow mode; navigating back to the newest record resumes it.
   const [requestedId, setRequestedId] = createSignal<number | null>(null)
   const record = createMemo(() => {
     const currentRecords = records()

@@ -15,7 +15,8 @@ export type EventStatus = 'handled' | 'unhandled' | 'unknown' | 'error'
 
 export function eventStatus(event: DevtoolsDiagnosticEvent): EventStatus {
   if (event.error !== null) return 'error'
-  return event.handled === null ? 'unknown' : event.handled ? 'handled' : 'unhandled'
+  if (event.handled === null) return 'unknown'
+  return event.handled ? 'handled' : 'unhandled'
 }
 
 export function eventSource(event: DevtoolsDiagnosticEvent): string {
@@ -114,7 +115,6 @@ export function useEvents(instance: Accessor<RegisteredProseMirrorInstance>) {
 
   return {
     controller,
-    /** Why handler events are missing, when plugins were not instrumented. */
     uninstrumented: () => uninstrumentedPluginsReason(snapshot()),
     events,
     plugins,

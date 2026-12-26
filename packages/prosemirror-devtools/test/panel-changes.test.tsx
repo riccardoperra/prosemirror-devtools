@@ -5,12 +5,13 @@ import { attachProseMirrorDevtools, createProseMirrorDevtoolsStore } from '../sr
 import { ChangesView } from '../src/panel/features/changes/changes-view'
 import { ProseMirrorDevtoolsPanel } from '../src/panel/panel'
 import { createTestState, createTestView } from './helpers'
+import { required } from './required'
 
 afterEach(() => document.body.replaceChildren())
 
 it("shows step changes and updates the position probe's association in History", () => {
   const store = createProseMirrorDevtoolsStore()
-  const view = createTestView(createTestState('hello'))
+  const view = createTestView(createTestState({ text: 'hello' }))
   const attachment = attachProseMirrorDevtools({
     id: 'editor',
     store,
@@ -25,18 +26,20 @@ it("shows step changes and updates the position probe's association in History",
     container
   )
   try {
-    Array.from(container.querySelectorAll<HTMLButtonElement>('button'))
-      .find((button) => button.textContent === 'Changes & mapping')!
-      .click()
-    const input = container.querySelector<HTMLInputElement>(
-      '[aria-label="Position before dispatch"]'
-    )!
+    required(
+      Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+        (button) => button.textContent === 'Changes & mapping'
+      )
+    ).click()
+    const input = required(
+      container.querySelector<HTMLInputElement>('[aria-label="Position before dispatch"]')
+    )
     input.value = '2'
     input.dispatchEvent(new Event('input', { bubbles: true }))
     expect(container.querySelector('[role="status"]')?.textContent).toContain('2 → 5')
-    const association = container.querySelector<HTMLSelectElement>(
-      '[aria-label="Position association"]'
-    )!
+    const association = required(
+      container.querySelector<HTMLSelectElement>('[aria-label="Position association"]')
+    )
     association.value = '-1'
     association.dispatchEvent(new Event('change', { bubbles: true }))
     expect(container.querySelector('[role="status"]')?.textContent).toContain('2 → 2')
@@ -51,7 +54,7 @@ it("shows step changes and updates the position probe's association in History",
 
 it('does not inspect submitted step documents when application was unobserved', () => {
   const store = createProseMirrorDevtoolsStore()
-  const view = createTestView(createTestState('hello'))
+  const view = createTestView(createTestState({ text: 'hello' }))
   const attachment = attachProseMirrorDevtools({
     id: 'editor',
     store,
@@ -59,8 +62,8 @@ it('does not inspect submitted step documents when application was unobserved', 
     performanceMarks: false
   })
   view.dispatch(view.state.tr.insertText('XYZ', 2))
-  const record = store.getInstance('editor')!.transactions[0]!
-  const readChange = vi.spyOn(record.transactions[0]!.stepDetails![0]!, 'change', 'get')
+  const record = required(store.getInstance('editor')?.transactions[0])
+  const readChange = vi.spyOn(required(record.transactions[0]?.stepDetails?.[0]), 'change', 'get')
   const container = document.createElement('div')
   const dispose = render(
     () => <ChangesView record={{ ...record, applicationStatus: 'unknown' }} />,

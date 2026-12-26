@@ -9,16 +9,18 @@ export function useResolvedTheme(
   const [prefersDark, setPrefersDark] = createSignal(false)
 
   createEffect(() => {
-    const matchMedia = ownerDocument().defaultView?.matchMedia
-    if (!matchMedia) return
-    const query = matchMedia('(prefers-color-scheme: dark)')
+    const host = ownerDocument().defaultView
+    if (!host?.matchMedia) return
+    const query = host.matchMedia('(prefers-color-scheme: dark)')
     const update = () => setPrefersDark(query.matches)
     update()
     query.addEventListener('change', update)
     onCleanup(() => query.removeEventListener('change', update))
   })
 
-  return createMemo(() =>
-    theme() === 'system' ? (prefersDark() ? 'dark' : 'light') : (theme() as 'light' | 'dark')
-  )
+  return createMemo(() => {
+    const requested = theme()
+    if (requested !== 'system') return requested
+    return prefersDark() ? 'dark' : 'light'
+  })
 }

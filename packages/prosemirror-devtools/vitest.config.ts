@@ -17,6 +17,7 @@ export default defineConfig({
       }
     },
     environment: 'jsdom',
+    maxWorkers: 4,
     coverage: {
       reporter: ['text', 'json', 'html']
     }

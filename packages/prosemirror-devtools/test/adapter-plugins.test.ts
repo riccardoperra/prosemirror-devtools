@@ -46,10 +46,9 @@ describe('framework plugin adapters', () => {
       name: 'ProseMirror Inspector'
     })
     expect('inputs' in angularPlugin).toBe(true)
-    if ('inputs' in angularPlugin) {
-      expect(angularPlugin.inputs).not.toHaveProperty('theme')
-      expect(angularPlugin.inputs).not.toHaveProperty('devtoolsOpen')
-    }
+    if (!('inputs' in angularPlugin)) throw new Error('Missing Angular plugin inputs')
+    expect(angularPlugin.inputs).not.toHaveProperty('theme')
+    expect(angularPlugin.inputs).not.toHaveProperty('devtoolsOpen')
   })
 
   it('forwards panel options through Vue and Svelte plugin descriptors', () => {

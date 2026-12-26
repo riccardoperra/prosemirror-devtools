@@ -1,10 +1,35 @@
+import { readFileSync } from 'node:fs'
+
+import { parse } from 'postcss'
 import { defineConfig } from 'tsdown'
 import solid from 'unplugin-solid/rolldown'
 
 const isWatchMode = process.argv.includes('--watch')
 
+const scopedCodeUI = {
+  name: 'scope-codeui',
+  load: {
+    filter: { id: /[/\\]@codeui[/\\]styles[/\\]dist[/\\][^/\\]+\.css$/ },
+    handler(id: string) {
+      const css = parse(readFileSync(id, 'utf8'), { from: id })
+      css.walkAtRules('scope', (scope) => {
+        scope.assign({ params: scope.params.replaceAll(':root', ':scope') })
+      })
+      css.walkRules((rule) => {
+        const selectors = rule.selectors.map((selector) =>
+          selector
+            .replaceAll(':root', ':scope')
+            .replace(/^(\[data-cui-(?:theme|density|palette)\b)/, ':scope$1')
+        )
+        rule.assign({ selectors })
+      })
+      return `@layer pm-inspector { @scope ([data-prosemirror-ui]) {\n${css.toString()}\n} }`
+    }
+  }
+}
+
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [scopedCodeUI, solid()],
   entry: {
     index: 'src/index.ts',
     core: 'src/core/index.ts',
@@ -14,8 +39,6 @@ export default defineConfig({
     agent: 'src/agent/index.ts',
     performance: 'src/performance/index.ts',
     'styles/index': 'src/styles/index.ts',
-    // The extension is usable without the panel. Keeping it as an internal
-    // entry lets production no-op adapters tree-shake React extension support.
     'internal/react-extension': 'src/adapters/react/extension.ts',
     'react/index': 'src/adapters/react/index.ts',
     'react/production/index': 'src/adapters/react/production/index.ts',
@@ -45,6 +68,7 @@ export default defineConfig({
   css: {
     fileName: 'prosemirror-inspector.css',
     inject: true,
+    lightningcss: { projectRoot: import.meta.dirname },
     modules: {
       generateScopedName: '[local]_[hash]',
       localsConvention: 'camelCaseOnly'
@@ -53,16 +77,16 @@ export default defineConfig({
     target: false
   },
   clean: !isWatchMode,
-  // Preserve adapter NODE_ENV branches for the consuming application to fold.
   platform: 'neutral',
   deps: {
-    // Keep the chart renderer in the lazy performance chunk.
     alwaysBundle: [
+      /^@codeui\/styles(?:\/|$)/,
       /^@tanstack\/charts(?:\/|$)/,
       /^@tanstack\/solid-charts(?:\/|$)/,
       /^d3-scale(?:\/|$)/
     ],
     onlyBundle: [
+      '@codeui/styles',
       '@tanstack/charts',
       '@tanstack/solid-charts',
       'd3-array',

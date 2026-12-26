@@ -1,28 +1,30 @@
+import { islandStyleProps } from '@codeui/styles/island'
+import { resizableParts, resizableStyleProps } from '@codeui/styles/resizable'
 import { children, createSignal, createUniqueId, onCleanup, onMount, type JSX } from 'solid-js'
 
-import { cx, panelStyles } from '../styles'
+import { cx } from '../styles'
 
-export const MIN_PRIMARY = 180
-export const MIN_DETAIL = 240
-export const DIVIDER_SIZE = 10
-/** Share of the container the list pane takes until the user resizes it. */
-export const DEFAULT_PRIMARY_RATIO = 0.4
+import splitStyles from './resizable-split.module.css'
+
+export const MIN_PRIMARY = 280
+export const MIN_DETAIL = 280
+export const MAX_PRIMARY = 480
+export const DIVIDER_SIZE = 8
+const DEFAULT_PRIMARY_WIDTH = 360
 const KEY_STEP = 24
 
-/** Largest list width that still leaves the detail pane its minimum width. */
 export function maxPrimaryWidth(containerWidth: number): number {
-  return Math.max(MIN_PRIMARY, containerWidth - MIN_DETAIL - DIVIDER_SIZE)
+  return Math.max(MIN_PRIMARY, Math.min(MAX_PRIMARY, containerWidth - MIN_DETAIL - DIVIDER_SIZE))
 }
 
-/** Default list width: a proportion of the container, clamped by both pane minimums. */
 export function defaultPrimaryWidth(containerWidth: number): number {
-  return Math.round(
-    Math.max(
-      MIN_PRIMARY,
-      Math.min(maxPrimaryWidth(containerWidth), containerWidth * DEFAULT_PRIMARY_RATIO)
-    )
-  )
+  return Math.min(DEFAULT_PRIMARY_WIDTH, maxPrimaryWidth(containerWidth))
 }
+
+const handle = resizableStyleProps({
+  orientation: 'horizontal',
+  class: cx(splitStyles.pmSplitDivider)
+})
 
 interface SplitDrag {
   pointerId: number
@@ -33,6 +35,7 @@ interface SplitDrag {
 
 interface ResizableSplitProps {
   label: string
+  layout?: 'sidebar' | 'comparison'
   children: [JSX.Element, JSX.Element]
   class?: string | undefined
   style?: JSX.CSSProperties
@@ -41,24 +44,32 @@ interface ResizableSplitProps {
 export function ResizableSplit(props: ResizableSplitProps): JSX.Element {
   const panes = children(() => props.children)
   const primaryId = `pm-split-primary-${createUniqueId()}`
-  // Undefined until the user resizes: the list then follows DEFAULT_PRIMARY_RATIO of the container.
   const [preferredWidth, setPreferredWidth] = createSignal<number>()
   const [containerWidth, setContainerWidth] = createSignal(0)
   const [drag, setDrag] = createSignal<SplitDrag>()
   let container!: HTMLDivElement
 
-  const maxWidth = () => maxPrimaryWidth(containerWidth())
+  const comparison = () => props.layout === 'comparison'
+  const pane = () =>
+    islandStyleProps({
+      variant: comparison() ? 'default' : 'main',
+      class: cx(splitStyles.pmIsland)
+    })
+  const maxWidth = () =>
+    comparison()
+      ? Math.max(MIN_PRIMARY, containerWidth() - MIN_DETAIL - DIVIDER_SIZE)
+      : maxPrimaryWidth(containerWidth())
   const clampWidth = (value: number) => Math.max(MIN_PRIMARY, Math.min(maxWidth(), value))
   const currentWidth = () => {
     const preferred = preferredWidth()
-    return preferred === undefined ? defaultPrimaryWidth(containerWidth()) : clampWidth(preferred)
+    if (preferred !== undefined) return clampWidth(preferred)
+    if (comparison()) return clampWidth(Math.round((containerWidth() - DIVIDER_SIZE) / 2))
+    return defaultPrimaryWidth(containerWidth())
   }
   const direction = () =>
     container.ownerDocument.defaultView?.getComputedStyle(container).direction === 'rtl' ? -1 : 1
 
   onMount(() => {
-    const primary = container.firstElementChild
-    if (primary) primary.id = primaryId
     const measure = () => setContainerWidth(container.clientWidth)
     measure()
     const Observer = container.ownerDocument.defaultView?.ResizeObserver
@@ -70,23 +81,24 @@ export function ResizableSplit(props: ResizableSplitProps): JSX.Element {
 
   return (
     <div
-      class={cx(panelStyles.pmSplit, props.class)}
+      data-cui={resizableParts.root}
+      data-layout={props.layout ?? 'sidebar'}
+      data-orientation="horizontal"
+      class={cx(splitStyles.pmSplit, props.class)}
       ref={(element) => {
         container = element
       }}
       style={{
         ...props.style,
-        '--pm-split-min': `${MIN_PRIMARY}px`,
-        '--pm-split-detail-min': `${MIN_DETAIL}px`,
-        '--pm-split-divider-size': `${DIVIDER_SIZE}px`,
-        '--pm-split-width':
-          preferredWidth() === undefined
-            ? `${DEFAULT_PRIMARY_RATIO * 100}%`
-            : `${preferredWidth()}px`
+        '--pm-split-width': `${currentWidth()}px`
       }}
     >
-      {panes.toArray()[0]}
-      <div
+      <div data-cui={resizableParts.panel} class={splitStyles.pmPrimary} id={primaryId}>
+        <div {...pane()}>{panes.toArray()[0]}</div>
+      </div>
+      <button
+        type="button"
+        {...handle}
         aria-controls={primaryId}
         aria-label={props.label}
         aria-orientation="vertical"
@@ -94,17 +106,20 @@ export function ResizableSplit(props: ResizableSplitProps): JSX.Element {
         aria-valuemin={MIN_PRIMARY}
         aria-valuenow={currentWidth()}
         aria-valuetext={`${currentWidth()} pixels`}
-        class={panelStyles.pmSplitDivider}
-        data-dragging={drag() !== undefined}
+        data-dragging={drag() ? '' : undefined}
         onKeyDown={(event) => {
           let width: number
           switch (event.key) {
             case 'ArrowLeft':
-              width = currentWidth() - KEY_STEP * direction()
+            case 'ArrowRight': {
+              const step = event.key === 'ArrowRight' ? direction() : -direction()
+              if (event.shiftKey) {
+                width = step > 0 ? maxWidth() : MIN_PRIMARY
+              } else {
+                width = currentWidth() + KEY_STEP * step
+              }
               break
-            case 'ArrowRight':
-              width = currentWidth() + KEY_STEP * direction()
-              break
+            }
             case 'Home':
               width = MIN_PRIMARY
               break
@@ -123,8 +138,6 @@ export function ResizableSplit(props: ResizableSplitProps): JSX.Element {
         }}
         onPointerDown={(event) => {
           if (event.button !== 0 || drag()) return
-          event.preventDefault()
-          event.currentTarget.focus({ preventScroll: true })
           event.currentTarget.setPointerCapture(event.pointerId)
           setDrag({
             pointerId: event.pointerId,
@@ -143,7 +156,9 @@ export function ResizableSplit(props: ResizableSplitProps): JSX.Element {
         role="separator"
         tabIndex={0}
       />
-      {panes.toArray()[1]}
+      <div data-cui={resizableParts.panel} class={splitStyles.pmDetail}>
+        <div {...pane()}>{panes.toArray()[1]}</div>
+      </div>
     </div>
   )
 }

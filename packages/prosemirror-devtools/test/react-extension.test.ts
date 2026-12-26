@@ -20,7 +20,7 @@ describe('React extension lifecycle', () => {
   it('safely disposes nested React roots during host updates and Strict Mode teardown', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const cleanup = vi.fn()
+    const cleanup = vi.fn<(aborted: boolean) => void>()
     const signals: AbortSignal[] = []
     function ExtensionContent({ context }: { context: DevtoolsExtensionContext }) {
       useEffect(() => () => cleanup(context.host.signal.aborted), [context])

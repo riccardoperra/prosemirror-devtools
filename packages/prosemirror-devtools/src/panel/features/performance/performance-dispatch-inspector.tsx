@@ -1,6 +1,7 @@
 import type { JSX } from 'solid-js'
 
 import type { RegisteredProseMirrorInstance, TransactionRecord } from '../../../core/types'
+import { ResizableSplit } from '../../ui/resizable-split'
 import { DispatchInspector } from '../dispatch/dispatch-inspector'
 import { DispatchCostBreakdown } from './dispatch-cost/dispatch-cost-breakdown'
 
@@ -16,12 +17,12 @@ export function PerformanceDispatchInspector(
     <DispatchInspector.Root instance={props.instance} record={props.record}>
       <DispatchInspector.Header />
       <DispatchInspector.Metrics />
-      <DispatchInspector.SplitWorkspace>
-        <DispatchInspector.PluginPane>
+      <ResizableSplit label="Dispatch cost width" layout="comparison">
+        <section aria-label="Dispatch cost">
           <DispatchCostBreakdown record={props.record} />
-        </DispatchInspector.PluginPane>
+        </section>
         <DispatchInspector.TransactionDetails />
-      </DispatchInspector.SplitWorkspace>
+      </ResizableSplit>
     </DispatchInspector.Root>
   )
 }

@@ -6,6 +6,5 @@ export { proseMirrorDevtoolsCssVariables, type ProseMirrorDevtoolsCssVariable } 
 export {
   ProseMirrorDevtoolsPanel,
   type ProseMirrorDevtoolsPanelProps,
-  type ProseMirrorDevtoolsPanelStyle,
-  type ProseMirrorDevtoolsTab
+  type ProseMirrorDevtoolsPanelStyle
 } from './panel/panel'

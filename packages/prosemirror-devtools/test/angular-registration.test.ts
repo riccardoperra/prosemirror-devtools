@@ -1,3 +1,4 @@
+import type * as AngularCore from '@angular/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { injectProseMirrorDevtools } from '../src/adapters/angular/inject-prosemirror-devtools'
@@ -7,7 +8,7 @@ import { createTestView } from './helpers'
 // Run the registration effect immediately to isolate Angular's options adapter
 // from the framework scheduler and verify the real core attachment it creates.
 vi.mock('@angular/core', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@angular/core')>()),
+  ...(await importOriginal<typeof AngularCore>()),
   effect: (run: () => void) => {
     run()
   }

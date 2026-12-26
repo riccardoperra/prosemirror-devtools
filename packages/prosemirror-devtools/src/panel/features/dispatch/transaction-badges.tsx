@@ -11,26 +11,22 @@ export function TransactionBadges(props: TransactionBadgesProps): JSX.Element {
   return (
     <>
       <Show when={props.record.docChanged}>
-        <Badge tone="green">doc</Badge>
+        <Badge>doc</Badge>
       </Show>
       <Show when={props.record.selectionSet}>
-        <Badge tone="blue">selection</Badge>
+        <Badge>selection</Badge>
       </Show>
-      <Show
-        when={
-          props.record.appendedTransactionCount != null && props.record.appendedTransactionCount > 0
-        }
-      >
-        <Badge tone="yellow">+{props.record.appendedTransactionCount}</Badge>
+      <Show when={(props.record.appendedTransactionCount ?? 0) > 0}>
+        <Badge>+{props.record.appendedTransactionCount}</Badge>
       </Show>
       <Show when={props.record.filtered}>
-        <Badge tone="red">filtered</Badge>
+        <Badge tone="danger">filtered</Badge>
       </Show>
       <Show when={props.record.applicationStatus === 'unknown'}>
-        <Badge tone="yellow">custom</Badge>
+        <Badge>custom</Badge>
       </Show>
       <Show when={props.record.error}>
-        <Badge tone="red">error</Badge>
+        <Badge tone="danger">error</Badge>
       </Show>
     </>
   )

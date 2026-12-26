@@ -11,7 +11,7 @@ import type {
   ResolvedProseMirrorDevtoolsAdapterPanelProps
 } from '../types'
 
-export interface ProseMirrorDevtoolsSolidInit extends ProseMirrorDevtoolsAdapterPanelProps {}
+export type ProseMirrorDevtoolsSolidInit = ProseMirrorDevtoolsAdapterPanelProps
 
 const [PanelBase] = createSolidPanel<
   ResolvedProseMirrorDevtoolsAdapterPanelProps & DevtoolsPanelProps

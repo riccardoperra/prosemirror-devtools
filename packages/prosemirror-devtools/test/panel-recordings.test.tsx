@@ -8,6 +8,7 @@ import {
 import { exportProseMirrorRecording } from '../src/recordings'
 import { mountProseMirrorRecordingInspector } from '../src/recordings-panel'
 import { createTestState, createTestView } from './helpers'
+import { required } from './required'
 
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -21,18 +22,21 @@ function recordingFixture() {
     store,
     performanceMarks: false
   })
-  const view = createTestView(createTestState('<script>untrusted</script>'))
+  const view = createTestView(createTestState({ text: '<script>untrusted</script>' }))
   session.attach(view)
   view.dispatch(view.state.tr.insertText('a'))
   const client = createProseMirrorInspectionClient({ store })
-  const recording = exportProseMirrorRecording({ client, target: client.listEditors()[0]!.target })
+  const recording = exportProseMirrorRecording({
+    client,
+    target: required(client.listEditors()[0]).target
+  })
   session.dispose()
   view.destroy()
   return recording
 }
 
 function select(host: HTMLElement, label: string, value: string): void {
-  const field = host.querySelector<HTMLSelectElement>(`[aria-label="${label}"]`)!
+  const field = required(host.querySelector<HTMLSelectElement>(`[aria-label="${label}"]`))
   field.value = value
   field.dispatchEvent(new Event('change', { bubbles: true }))
 }

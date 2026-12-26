@@ -2,8 +2,11 @@ import { createMemo, Show, type JSX } from 'solid-js'
 
 import type { InspectionResult } from '../../inspection/types'
 import { JsonTree } from '../json-tree'
-import { panelStyles } from '../styles'
 import { Badge } from './badge'
+import * as ui from './layout'
+
+import panelStyles from '../panel.module.css'
+import dataStyles from './data.module.css'
 
 export function InspectionReadout(props: { result: InspectionResult; label: string }): JSX.Element {
   const available = createMemo(() => {
@@ -16,17 +19,17 @@ export function InspectionReadout(props: { result: InspectionResult; label: stri
   }
 
   return (
-    <section aria-label={props.label} class={panelStyles.pmSection}>
-      <div class={panelStyles.pmDetailHeading}>
-        <span class={panelStyles.pmSectionTitle}>{props.label}</span>
-        <Badge tone={props.result.kind === 'available' ? 'green' : 'yellow'}>
+    <section aria-label={props.label} {...ui.group}>
+      <div {...ui.sectionHeading}>
+        <span {...ui.sectionTitle}>{props.label}</span>
+        <Badge tone={props.result.kind === 'available' ? 'success' : 'warning'}>
           {props.result.kind}
         </Badge>
-        <Badge tone={props.result.coverage.complete ? undefined : 'yellow'}>
+        <Badge tone={props.result.coverage.complete ? undefined : 'warning'}>
           {props.result.coverage.complete ? 'Complete coverage' : 'Partial coverage'}
         </Badge>
         <Show when={props.result.coverage.truncated}>
-          <Badge tone="yellow">Truncated</Badge>
+          <Badge tone="warning">Truncated</Badge>
         </Show>
       </div>
       <Show
@@ -39,7 +42,7 @@ export function InspectionReadout(props: { result: InspectionResult; label: stri
       >
         {(data) => <JsonTree defaultExpandedDepth={2} value={data().value} />}
       </Show>
-      <details class={panelStyles.pmDisclosure} aria-label={`${props.label} coverage`}>
+      <details class={dataStyles.pmDisclosure} aria-label={`${props.label} coverage`}>
         <summary>Coverage and read point</summary>
         <JsonTree
           defaultExpandedDepth={2}

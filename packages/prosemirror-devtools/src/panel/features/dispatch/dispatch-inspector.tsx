@@ -4,11 +4,18 @@ import { restoreDocument } from '../../../core/snapshots'
 import type { RegisteredProseMirrorInstance, TransactionRecord } from '../../../core/types'
 import { formatDateTime, formatMs, formatTime } from '../../formatters'
 import { useOptionalPanelInspection } from '../../panel-provider'
-import { cx, panelStyles } from '../../styles'
+import { cx } from '../../styles'
 import { Badge } from '../../ui/badge'
 import { CompactMetrics } from '../../ui/compact-metrics'
+import { action } from '../../ui/controls'
+import * as ui from '../../ui/layout'
 import { AppliedTransactions, DispatchDocuments, DispatchMarkers } from './dispatch-details'
 import { TransactionBadges } from './transaction-badges'
+
+import panelStyles from '../../panel.module.css'
+import dataStyles from '../../ui/data.module.css'
+import surfaceStyles from '../../ui/surfaces.module.css'
+import historyStyles from '../history/history.module.css'
 
 interface DispatchInspectorContextValue {
   record: Accessor<TransactionRecord>
@@ -45,7 +52,7 @@ function DispatchInspectorRoot(props: DispatchInspectorRootProps): JSX.Element {
     <DispatchInspectorContext.Provider value={value}>
       <section
         aria-label={`Dispatch ${props.record.id} inspector`}
-        class={cx(panelStyles.pmDispatchInspector, props.className)}
+        class={cx(surfaceStyles.pmDispatchInspector, props.className)}
       >
         {props.children}
       </section>
@@ -65,30 +72,30 @@ function DispatchInspectorHeader(): JSX.Element {
 
   return (
     <>
-      <header class={panelStyles.pmDispatchHeader}>
-        <div class={panelStyles.pmDispatchIdentity}>
-          <span class={panelStyles.pmEyebrow}>Selected dispatch</span>
+      <header class={historyStyles.pmDispatchHeader}>
+        <div class={historyStyles.pmDispatchIdentity}>
+          <span {...ui.sectionTitle}>Selected dispatch</span>
           <strong>#{inspector.record().id}</strong>
           <time
-            class={cx(panelStyles.pmRowDetail, panelStyles.pmHistoryTimestamp)}
+            class={cx(surfaceStyles.pmRowDetail, historyStyles.pmHistoryTimestamp)}
             dateTime={new Date(inspector.record().timestamp).toISOString()}
             title={formatDateTime(inspector.record().timestamp)}
           >
             {formatTime(inspector.record().timestamp)}
           </time>
         </div>
-        <div class={panelStyles.pmDispatchBadges}>
+        <div class={historyStyles.pmDispatchBadges}>
           <TransactionBadges record={inspector.record()} />
         </div>
-        <span class={panelStyles.pmSpacer} />
-        <button class={panelStyles.pmButton} onClick={inspector.restore} type="button">
+        <span class={surfaceStyles.pmSpacer} />
+        <button {...action} onClick={inspector.restore} type="button">
           Restore
         </button>
       </header>
       <Show when={inspection}>
-        <details class={cx(panelStyles.pmDisclosure, panelStyles.pmDispatchRelated)}>
+        <details class={dataStyles.pmDisclosure}>
           <summary>Related evidence</summary>
-          <nav class={panelStyles.pmDispatchRelatedLinks} aria-label="Related dispatch evidence">
+          <nav class={historyStyles.pmDispatchRelatedLinks} aria-label="Related dispatch evidence">
             <For
               each={[
                 { panel: 'history', title: 'Transactions' },
@@ -99,7 +106,7 @@ function DispatchInspectorHeader(): JSX.Element {
             >
               {({ panel, title }) => (
                 <button
-                  class={panelStyles.pmButton}
+                  {...action}
                   type="button"
                   onClick={() =>
                     inspection?.selectTransaction({
@@ -115,11 +122,7 @@ function DispatchInspectorHeader(): JSX.Element {
             </For>
             <For each={plugins()}>
               {([key, label]) => (
-                <button
-                  class={panelStyles.pmButton}
-                  type="button"
-                  onClick={() => inspection?.selectPlugin(key)}
-                >
+                <button {...action} type="button" onClick={() => inspection?.selectPlugin(key)}>
                   Plugin {label}
                 </button>
               )}
@@ -152,59 +155,21 @@ function DispatchInspectorMetrics(): JSX.Element {
   )
 }
 
-interface DetailsWorkspaceProps {
-  children: JSX.Element
-}
-
-function DetailsWorkspace(props: DetailsWorkspaceProps): JSX.Element {
-  return (
-    <div class={panelStyles.pmDispatchWorkspace} data-layout="details">
-      {props.children}
-    </div>
-  )
-}
-
-interface SplitWorkspaceProps {
-  children: JSX.Element
-}
-
-function SplitWorkspace(props: SplitWorkspaceProps): JSX.Element {
-  return (
-    <div class={panelStyles.pmDispatchWorkspace} data-layout="split">
-      {props.children}
-    </div>
-  )
-}
-
-interface PluginPaneProps {
-  children: JSX.Element
-}
-
-function PluginPane(props: PluginPaneProps): JSX.Element {
-  return (
-    <section aria-label="Dispatch cost" class={panelStyles.pmDispatchPluginPane}>
-      {props.children}
-    </section>
-  )
-}
-
 function TransactionDetails(): JSX.Element {
   const inspector = useDispatchInspector()
 
   return (
-    <aside aria-label="Transaction details" class={panelStyles.pmDispatchDetailPane}>
+    <aside aria-label="Transaction details">
       <DispatchMarkers markers={inspector.markers()} />
       <div class={panelStyles.pmWorkspaceHeading}>
-        <span class={panelStyles.pmSectionTitle}>Transactions</span>
+        <span {...ui.sectionTitle}>Transactions</span>
         <Badge>
           {inspector.record().appliedTransactionCount ?? inspector.record().transactions.length}
         </Badge>
-        <span class={panelStyles.pmSpacer} />
-        <span class={panelStyles.pmRowDetail}>root + appended</span>
+        <span class={surfaceStyles.pmSpacer} />
+        <span {...ui.metadata}>root + appended</span>
       </div>
-      <Show when={inspector.record().error}>
-        {(error) => <div class={panelStyles.pmWarning}>{error()}</div>}
-      </Show>
+      <Show when={inspector.record().error}>{(error) => <div {...ui.warning}>{error()}</div>}</Show>
       <AppliedTransactions record={inspector.record()} />
       <DispatchDocuments record={inspector.record()} />
     </aside>
@@ -215,8 +180,5 @@ export const DispatchInspector = {
   Root: DispatchInspectorRoot,
   Header: DispatchInspectorHeader,
   Metrics: DispatchInspectorMetrics,
-  DetailsWorkspace,
-  SplitWorkspace,
-  PluginPane,
   TransactionDetails
 }

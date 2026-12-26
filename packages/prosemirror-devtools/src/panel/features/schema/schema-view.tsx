@@ -6,8 +6,12 @@ import type { RegisteredProseMirrorInstance } from '../../../core/types'
 import { JsonTree } from '../../json-tree'
 import { useOptionalPanelInspection } from '../../panel-provider'
 import { readInstanceState } from '../../store/instance-state'
-import { cx, panelStyles } from '../../styles'
 import { Badge } from '../../ui/badge'
+import { searchField } from '../../ui/controls'
+import * as ui from '../../ui/layout'
+import { ResizableSplit } from '../../ui/resizable-split'
+
+import surfaceStyles from '../../ui/surfaces.module.css'
 
 export interface SchemaViewProps {
   instance: RegisteredProseMirrorInstance
@@ -67,21 +71,21 @@ export function SchemaView(props: SchemaViewProps): JSX.Element {
   })
 
   return (
-    <div class={cx(panelStyles.pmDetailColumns, panelStyles.pmScroll)}>
-      <div>
+    <ResizableSplit label="Schema constraints width">
+      <div {...ui.pane}>
         <section aria-label="Schema constraints at selected position">
           <Show when={inspection?.position() && inspection.position()?.doc !== state().doc}>
-            <p role="status" class={panelStyles.pmPerformanceNote}>
+            <p role="status" {...ui.note}>
               The inspected position belongs to an earlier document. The current selection is shown.
               No position mapping was assumed.
             </p>
           </Show>
-          <div class={panelStyles.pmPaneHeader}>
+          <div {...ui.panelHeading}>
             <label>
               Position{' '}
               <input
                 aria-label="Schema inspection position"
-                class={panelStyles.pmSearch}
+                {...searchField}
                 type="number"
                 min="0"
                 max={state().doc.content.size}
@@ -104,30 +108,32 @@ export function SchemaView(props: SchemaViewProps): JSX.Element {
           </div>
           <Show
             when={context()}
-            fallback={
-              <p class={panelStyles.pmWarning}>Enter a whole position inside this document.</p>
-            }
+            fallback={<p {...ui.warning}>Enter a whole position inside this document.</p>}
           >
             {(value) => <JsonTree value={value()} defaultExpandedDepth={2} />}
           </Show>
-          <p class={panelStyles.pmPerformanceNote}>
+          <p {...ui.note}>
             Node insertion checks apply at the parent child boundary. They do not predict whether an
             application command succeeds. Allowed marks come from the parent node type.
           </p>
         </section>
-        <div class={panelStyles.pmDetailHeading}>
-          <span class={panelStyles.pmSectionTitle}>Nodes</span>
-          <span class={panelStyles.pmSpacer} />
-          <Badge tone="blue">top: {schema().topNodeType}</Badge>
-        </div>
-        <JsonTree defaultExpandedDepth={1} value={schema().nodes} />
       </div>
-      <div>
-        <div class={panelStyles.pmDetailHeading}>
-          <span class={panelStyles.pmSectionTitle}>Marks</span>
+      <div {...ui.pane}>
+        <div {...ui.group}>
+          <div {...ui.sectionHeading}>
+            <span {...ui.sectionTitle}>Nodes</span>
+            <span class={surfaceStyles.pmSpacer} />
+            <Badge tone="info">top: {schema().topNodeType}</Badge>
+          </div>
+          <JsonTree defaultExpandedDepth={1} value={schema().nodes} />
         </div>
-        <JsonTree defaultExpandedDepth={1} value={schema().marks} />
+        <div {...ui.group}>
+          <div {...ui.sectionHeading}>
+            <span {...ui.sectionTitle}>Marks</span>
+          </div>
+          <JsonTree defaultExpandedDepth={1} value={schema().marks} />
+        </div>
       </div>
-    </div>
+    </ResizableSplit>
   )
 }

@@ -7,20 +7,21 @@ export async function importSnapshotFile(
   instance: RegisteredProseMirrorInstance
 ): Promise<SavedSnapshot> {
   const parsed = JSON.parse(await file.text()) as unknown
-  const imported: SavedSnapshot = isSavedSnapshot(parsed)
-    ? {
-        ...parsed,
-        id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
-        instanceId: instance.id
-      }
-    : isSerializedDocument(parsed)
-      ? {
-          ...createSnapshot(instance.id, instance.view, file.name.replace(/\.json$/i, '')),
-          doc: parsed
-        }
-      : (() => {
-          throw new Error('Expected a ProseMirror document or devtools snapshot JSON file.')
-        })()
+  let imported: SavedSnapshot
+  if (isSavedSnapshot(parsed)) {
+    imported = {
+      ...parsed,
+      id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
+      instanceId: instance.id
+    }
+  } else if (isSerializedDocument(parsed)) {
+    imported = {
+      ...createSnapshot(instance.id, instance.view, file.name.replace(/\.json$/i, '')),
+      doc: parsed
+    }
+  } else {
+    throw new Error('Expected a ProseMirror document or devtools snapshot JSON file.')
+  }
 
   const schema = readInstanceState(instance).schema
   const importedDocument = schema.nodeFromJSON(imported.doc)

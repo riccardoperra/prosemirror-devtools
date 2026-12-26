@@ -1,0 +1,53 @@
+@scope ([data-prosemirror-ui]) {
+  .pm-code {
+    margin: 0;
+    padding: var(--cui-space-2) var(--cui-space-3);
+    border-radius: 0;
+    color: var(--prosemirror-devtools-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: var(--cui-font-weight-medium) var(--cui-font-size-xs)/var(--cui-font-line-height-normal)
+      var(--cui-font-family-mono);
+  }
+  .pm-call-reason {
+    margin: var(--cui-space-1) 0 0;
+    color: var(--prosemirror-devtools-text);
+  }
+  .pm-table {
+    font-variant-numeric: tabular-nums;
+  }
+  .pm-table th {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+  .pm-table th:not(:first-child),
+  .pm-table td:not(:first-child) {
+    text-align: end;
+  }
+  .pm-select {
+    appearance: auto;
+    inline-size: auto;
+    max-inline-size: min(230px, 100%);
+    padding-inline: var(--cui-space-2);
+    text-overflow: ellipsis;
+  }
+  .pm-search {
+    padding-inline: var(--cui-space-2);
+  }
+  .pm-filter-field {
+    appearance: auto;
+    inline-size: 100%;
+    min-inline-size: 0;
+    text-overflow: ellipsis;
+  }
+  .pm-filter-grid {
+    inline-size: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--cui-space-1-5);
+  }
+  .pm-number-input {
+    inline-size: 90px;
+  }
+}

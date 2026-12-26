@@ -1,3 +1,4 @@
+import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -7,15 +8,17 @@ import {
   DIVIDER_SIZE,
   MIN_DETAIL,
   MIN_PRIMARY,
+  MAX_PRIMARY,
   ResizableSplit
 } from '../src/panel/ui/resizable-split'
+import { required } from './required'
 
 afterEach(() => {
   vi.restoreAllMocks()
   document.body.replaceChildren()
 })
 
-function mount(component: () => import('solid-js').JSX.Element) {
+function mount(component: () => JSX.Element) {
   const container = document.createElement('div')
   document.body.append(container)
   const dispose = render(component, container)
@@ -83,19 +86,17 @@ describe('EmptyState', () => {
 })
 
 describe('ResizableSplit', () => {
-  it('defaults the list to 40% of the container, clamped by both pane minimums', () => {
-    expect(defaultPrimaryWidth(1000)).toBe(400)
-    expect(defaultPrimaryWidth(1280)).toBe(512)
-    // Too narrow for 40%: the list keeps its minimum.
+  it('starts the sidebar at 360px and reserves room for the detail pane', () => {
+    expect(defaultPrimaryWidth(1000)).toBe(360)
+    expect(defaultPrimaryWidth(1280)).toBe(360)
     expect(defaultPrimaryWidth(300)).toBe(MIN_PRIMARY)
     expect(defaultPrimaryWidth(450)).toBe(MIN_PRIMARY)
-    // The detail pane always keeps its minimum once the container is wide enough for both.
-    for (const width of [430, 500, 640, 800]) {
+    for (const width of [MIN_PRIMARY + MIN_DETAIL + DIVIDER_SIZE, 600, 640, 800]) {
       expect(width - defaultPrimaryWidth(width) - DIVIDER_SIZE).toBeGreaterThanOrEqual(MIN_DETAIL)
     }
   })
 
-  it('follows the container proportionally until the user resizes it', () => {
+  it('exposes the sidebar width and enforces the keyboard limits', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
     const { container, dispose } = mount(() => (
       <ResizableSplit label="Test list width">
@@ -104,15 +105,26 @@ describe('ResizableSplit', () => {
       </ResizableSplit>
     ))
     try {
-      const split = container.querySelector<HTMLElement>('.pm-split')!
-      const divider = container.querySelector<HTMLElement>('[role="separator"]')!
-      expect(split.style.getPropertyValue('--pm-split-width')).toBe('40%')
-      expect(divider.getAttribute('aria-valuenow')).toBe('400')
+      const split = required(container.querySelector<HTMLElement>('.pm-split'))
+      const divider = required(container.querySelector<HTMLElement>('[role="separator"]'))
+      expect(split.style.getPropertyValue('--pm-split-width')).toBe('360px')
+      expect(divider.getAttribute('aria-valuenow')).toBe('360')
 
       divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
-      expect(split.style.getPropertyValue('--pm-split-width')).toBe('424px')
-      expect(divider.getAttribute('aria-valuenow')).toBe('424')
+      expect(split.style.getPropertyValue('--pm-split-width')).toBe('384px')
+      expect(divider.getAttribute('aria-valuenow')).toBe('384')
 
+      divider.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true })
+      )
+      expect(divider.getAttribute('aria-valuenow')).toBe(String(MAX_PRIMARY))
+      divider.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true })
+      )
+      expect(divider.getAttribute('aria-valuenow')).toBe(String(MIN_PRIMARY))
+
+      divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+      expect(divider.getAttribute('aria-valuenow')).toBe(String(MAX_PRIMARY))
       divider.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
       expect(split.style.getPropertyValue('--pm-split-width')).toBe(`${MIN_PRIMARY}px`)
     } finally {

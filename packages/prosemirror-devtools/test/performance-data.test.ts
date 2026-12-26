@@ -11,9 +11,7 @@ import {
 function timing(
   pluginKey: string,
   pluginLabel: string,
-  hook: PluginHook,
-  startOffset: number,
-  duration: number
+  { hook, startOffset, duration }: { hook: PluginHook; startOffset: number; duration: number }
 ): PluginTiming {
   return { pluginKey, pluginLabel, hook, startOffset, duration }
 }
@@ -37,10 +35,10 @@ describe('groupPluginTimings', () => {
 
   it('uses interval unions for nested, overlapping, and repeated hook spans', () => {
     const timings = [
-      timing('alpha$', 'Alpha', 'state.apply', 2, 3),
-      timing('alpha$', 'Alpha', 'props.decorations', 4, 2),
-      timing('alpha$', 'Alpha', 'state.apply', 0, 10),
-      timing('alpha$', 'Alpha', 'state.apply', 12, 4)
+      timing('alpha$', 'Alpha', { hook: 'state.apply', startOffset: 2, duration: 3 }),
+      timing('alpha$', 'Alpha', { hook: 'props.decorations', startOffset: 4, duration: 2 }),
+      timing('alpha$', 'Alpha', { hook: 'state.apply', startOffset: 0, duration: 10 }),
+      timing('alpha$', 'Alpha', { hook: 'state.apply', startOffset: 12, duration: 4 })
     ]
 
     expect(groupPluginTimings(timings)).toEqual([
@@ -69,9 +67,9 @@ describe('groupPluginTimings', () => {
 
   it('produces the same coverage from nonchronological completion order', () => {
     const chronological = [
-      timing('plugin$', 'Plugin', 'state.apply', 0, 12),
-      timing('plugin$', 'Plugin', 'props.decorations', 2, 4),
-      timing('plugin$', 'Plugin', 'props.handleKeyDown', 14, 3)
+      timing('plugin$', 'Plugin', { hook: 'state.apply', startOffset: 0, duration: 12 }),
+      timing('plugin$', 'Plugin', { hook: 'props.decorations', startOffset: 2, duration: 4 }),
+      timing('plugin$', 'Plugin', { hook: 'props.handleKeyDown', startOffset: 14, duration: 3 })
     ]
     const completionOrder = [chronological[1], chronological[0], chronological[2]].filter(
       (sample): sample is PluginTiming => sample !== undefined
@@ -86,10 +84,10 @@ describe('groupPluginTimings', () => {
 
   it('keeps equal labels separate and resolves group ties by label then key', () => {
     const timings = [
-      timing('zeta$', 'Shared label', 'state.apply', 0, 4),
-      timing('bravo$', 'Bravo', 'state.apply', 0, 7),
-      timing('alpha$', 'Shared label', 'state.apply', 0, 4),
-      timing('omega$', 'Earlier label', 'state.apply', 0, 4)
+      timing('zeta$', 'Shared label', { hook: 'state.apply', startOffset: 0, duration: 4 }),
+      timing('bravo$', 'Bravo', { hook: 'state.apply', startOffset: 0, duration: 7 }),
+      timing('alpha$', 'Shared label', { hook: 'state.apply', startOffset: 0, duration: 4 }),
+      timing('omega$', 'Earlier label', { hook: 'state.apply', startOffset: 0, duration: 4 })
     ]
 
     expect(
@@ -108,9 +106,9 @@ describe('groupPluginTimings', () => {
 
   it('sorts equal-duration hooks deterministically by hook name', () => {
     const groups = groupPluginTimings([
-      timing('plugin$', 'Plugin', 'state.apply', 0, 3),
-      timing('plugin$', 'Plugin', 'filterTransaction', 4, 3),
-      timing('plugin$', 'Plugin', 'appendTransaction', 8, 1)
+      timing('plugin$', 'Plugin', { hook: 'state.apply', startOffset: 0, duration: 3 }),
+      timing('plugin$', 'Plugin', { hook: 'filterTransaction', startOffset: 4, duration: 3 }),
+      timing('plugin$', 'Plugin', { hook: 'appendTransaction', startOffset: 8, duration: 1 })
     ])
 
     expect(groups[0]?.hooks.map(({ hook, duration }) => ({ hook, duration }))).toEqual([
@@ -122,9 +120,9 @@ describe('groupPluginTimings', () => {
 
   it('computes overlapping plugin coverage independently for each plugin', () => {
     const groups = groupPluginTimings([
-      timing('outer$', 'Outer', 'state.apply', 0, 10),
-      timing('inner$', 'Inner', 'props.decorations', 2, 4),
-      timing('inner$', 'Inner', 'view.update', 4, 3)
+      timing('outer$', 'Outer', { hook: 'state.apply', startOffset: 0, duration: 10 }),
+      timing('inner$', 'Inner', { hook: 'props.decorations', startOffset: 2, duration: 4 }),
+      timing('inner$', 'Inner', { hook: 'view.update', startOffset: 4, duration: 3 })
     ])
 
     expect(
@@ -142,8 +140,8 @@ describe('groupPluginTimings', () => {
   it('retains zero-duration calls without inflating coverage or maxima', () => {
     expect(
       groupPluginTimings([
-        timing('zero$', 'Zero', 'state.apply', 3, 0),
-        timing('zero$', 'Zero', 'state.apply', 7, 0)
+        timing('zero$', 'Zero', { hook: 'state.apply', startOffset: 3, duration: 0 }),
+        timing('zero$', 'Zero', { hook: 'state.apply', startOffset: 7, duration: 0 })
       ])
     ).toEqual([
       {

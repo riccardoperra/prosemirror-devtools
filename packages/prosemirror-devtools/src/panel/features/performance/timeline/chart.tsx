@@ -7,10 +7,11 @@ import { scaleBand, scaleLinear } from 'd3-scale'
 import { createMemo, type JSX } from 'solid-js'
 
 import { formatMs } from '../../../formatters'
-import { panelStyles } from '../../../styles'
 import { formatTimelineOffset } from '../plugin-timing-formatters'
 import type { PluginTimelineColor, PluginTimelineLane } from './model'
 import { timelineLaneDetail } from './model'
+
+import timelineStyles from './timeline.module.css'
 
 export const PLUGIN_TIMELINE_ROW_HEIGHT = 32
 
@@ -18,14 +19,14 @@ const chartMargin = { top: 10, right: 18, bottom: 34, left: 12 } as const
 const minimumTimelineWidth = 960
 const minimumIntervalPixels = 2
 const timelineColors: Record<PluginTimelineColor, string> = {
-  dispatch: 'var(--pm-border-strong)',
-  apply: 'var(--pm-accent)',
-  viewUpdate: 'var(--pm-green)',
-  customDispatch: 'var(--pm-blue)',
-  state: 'var(--pm-accent)',
-  transaction: 'var(--pm-blue)',
-  view: 'var(--pm-green)',
-  props: 'var(--pm-yellow)'
+  dispatch: 'var(--prosemirror-devtools-border-strong)',
+  apply: 'var(--prosemirror-devtools-accent)',
+  viewUpdate: 'var(--prosemirror-devtools-success)',
+  customDispatch: 'var(--prosemirror-devtools-info)',
+  state: 'var(--prosemirror-devtools-accent)',
+  transaction: 'var(--prosemirror-devtools-info)',
+  view: 'var(--prosemirror-devtools-success)',
+  props: 'var(--prosemirror-devtools-warning)'
 }
 
 export function pluginTimelineChartHeight(laneCount: number): number {
@@ -88,7 +89,7 @@ export function PluginTimelineChart(props: PluginTimelineChartProps): JSX.Elemen
         key: 'id',
         inset: 0,
         radius: 1,
-        stroke: 'var(--pm-panel)',
+        stroke: 'var(--prosemirror-devtools-surface)',
         strokeWidth: 0.5
       })
 
@@ -153,7 +154,7 @@ export function PluginTimelineChart(props: PluginTimelineChartProps): JSX.Elemen
 
   return (
     <div
-      class={panelStyles.pmTimelineChartSurface}
+      class={timelineStyles.pmTimelineChartSurface}
       style={{
         'block-size': `${height()}px`,
         'min-inline-size': `${minimumTimelineWidth}px`

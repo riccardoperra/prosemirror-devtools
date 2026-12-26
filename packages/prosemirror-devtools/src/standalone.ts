@@ -4,7 +4,10 @@ import type {
   ProseMirrorDevtoolsMountOptions
 } from './production/standalone'
 
-export * from './production/standalone'
+export type {
+  ProseMirrorDevtoolsMount,
+  ProseMirrorDevtoolsMountOptions
+} from './production/standalone'
 
 /** Mounts the shared panel in development. Other environments return an inactive handle. */
 export function mountProseMirrorDevtools(

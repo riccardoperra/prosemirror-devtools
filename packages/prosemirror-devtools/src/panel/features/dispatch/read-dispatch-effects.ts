@@ -22,8 +22,7 @@ function count(value: unknown, key: string): number | undefined {
 
 function transition(
   label: string,
-  before: unknown,
-  after: unknown,
+  { before, after }: { before: unknown; after: unknown },
   key: string
 ): string | undefined {
   const start = count(before, key)
@@ -38,8 +37,8 @@ function undoEffect({
   if (field(sample, 'kind') !== 'dispatch') return
   const before = field(sample, 'before')
   const after = field(sample, 'after')
-  const undo = transition('Undo', before, after, 'undoDepth')
-  const redo = transition('Redo', before, after, 'redoDepth')
+  const undo = transition('Undo', { before, after }, 'undoDepth')
+  const redo = transition('Redo', { before, after }, 'redoDepth')
   if (undo === undefined || redo === undefined) return
   const root = field(sample, 'root')
   const text = `${undo} · ${redo}`
@@ -70,6 +69,13 @@ function undoEffect({
   return { label: 'Undo effect', text }
 }
 
+const transportStages = new Map<unknown, string>([
+  ['send', 'Sent'],
+  ['receive', 'Received'],
+  ['acknowledge', 'Acknowledged'],
+  ['error', 'Transport error']
+])
+
 function transportNote(sample: unknown): string {
   const transport = field(sample, 'transport')
   if (field(transport, 'kind') !== 'application-observed') return 'Transport was not observed.'
@@ -77,16 +83,7 @@ function transportNote(sample: unknown): string {
   const kind = field(signal, 'kind')
   const message = field(signal, 'messageId')
   if (kind === 'connection') return 'Last transport signal was a connection change.'
-  const stage =
-    kind === 'send'
-      ? 'Sent'
-      : kind === 'receive'
-        ? 'Received'
-        : kind === 'acknowledge'
-          ? 'Acknowledged'
-          : kind === 'error'
-            ? 'Transport error'
-            : undefined
+  const stage = transportStages.get(kind)
   if (stage === undefined) return 'No delivery signal was available at capture.'
   const link = field(signal, 'dispatch')
   const linked = field(link, 'kind') === 'observed' ? count(link, 'dispatchId') : undefined
@@ -116,18 +113,21 @@ function collabEffect({
   )
     return
   let listLabel: string | undefined
-  if (pendingAfter > pendingBefore) listLabel = 'Local steps queued'
-  else if (pendingAfter < pendingBefore)
+  if (pendingAfter > pendingBefore) {
+    listLabel = 'Local steps queued'
+  } else if (pendingAfter < pendingBefore) {
     listLabel = pendingAfter === 0 ? 'Pending steps cleared' : 'Fewer pending steps'
-  else if (versionAfter > versionBefore) listLabel = 'Confirmed version advanced'
+  } else if (versionAfter > versionBefore) {
+    listLabel = 'Confirmed version advanced'
+  }
   if (!listLabel && !record.docChanged) return
-  return {
+  const presentation = {
     label: listLabel ?? 'Sync state at dispatch',
     badge: 'Collab',
-    ...(listLabel ? { listLabel } : {}),
     text: `Pending steps ${pendingBefore} → ${pendingAfter} · Confirmed version ${versionBefore} → ${versionAfter}`,
     note: transportNote(sample)
   }
+  return listLabel ? { ...presentation, listLabel } : presentation
 }
 
 const yjsOrigins: Readonly<
@@ -201,7 +201,7 @@ function yjsEffect({
 }
 
 const presenterKey = (inspectorId: string, version: string): string =>
-  JSON.stringify([inspectorId, version])
+  `${inspectorId.length}:${inspectorId}${version}`
 
 const builtInPresenters = new Map([
   [presenterKey('prosemirror-history', '1'), undoEffect],
